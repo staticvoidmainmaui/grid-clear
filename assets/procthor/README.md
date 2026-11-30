@@ -1,0 +1,1 @@
+`heldout_test.json` holds 20 houses (5–10 rooms) sampled with seed 7 from ProcTHOR-10k `test.jsonl.gz` (https://github.com/allenai/procthor-10k, Apache-2.0). Only rooms, doors and hazard objects are kept. Regenerate with `python run.py fetch-procthor`.

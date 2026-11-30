@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>grid-clear: household robot demo (WIP)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="title">
+    <h1>grid-clear <span class="wip">work in progress</span></h1>
+    <p>Household robot MDP: probability-1 fall response (almost-sure attractor), shield W, reward-max patrol, MaxSat fallback.</p>
+  </div>
+  <div class="controls">
+    <label>House <select id="house"></select></label>
+    <label>Parameters <select id="config"></select></label>
+    <label>Policy <select id="policy">
+      <option value="shield_aware">shielded, risk-aware (ours)</option>
+      <option value="shield_blind">shielded, risk-blind</option>
+      <option value="dock_wait">wait at dock</option>
+      <option value="greedy">greedy, no shield</option>
+    </select></label>
+    <label>Shading <select id="shade">
+      <option value="minb">min battery to be in W (Fix 2)</option>
+      <option value="risk">fall-risk prior π (HomeClear)</option>
+      <option value="none">none</option>
+    </select></label>
+  </div>
+</header>
+
+<main>
+  <section class="stage">
+    <canvas id="canvas"></canvas>
+    <div class="toolbar">
+      <button id="play">▶ Play</button>
+      <button id="step">Step</button>
+      <button id="reset">Reset</button>
+      <label class="speed">Speed <input id="speed" type="range" min="1" max="20" value="4"></label>
+      <span class="sep"></span>
+      <select id="fallRoom"></select><button id="fall" class="danger">⚡ Trigger fall</button>
+      <select id="door"></select><button id="block">Block door 10 steps</button>
+      <label class="chk"><input type="checkbox" id="autoFalls" checked> random falls (p_u)</label>
+      <label class="chk"><input type="checkbox" id="autoReq" checked> fetch requests (p_r)</label>
+    </div>
+    <div class="legend">
+      <span><i class="dot robot"></i>robot</span>
+      <span><i class="dot resident"></i>resident</span>
+      <span><i class="sq dock"></i>dock</span>
+      <span><i class="tri"></i>hazard</span>
+      <span><i class="line door"></i>door (blockable)</span>
+      <span><i class="line blocked"></i>blocked door</span>
+      <span><i class="line path"></i>response path</span>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2>State</h2>
+      <div class="row"><span>Clock</span><b id="clock">t = 0</b></div>
+      <div class="row"><span>Mode</span><b id="mode">patrol</b></div>
+      <div class="row"><span>Robot</span><b id="robot">-</b></div>
+      <div class="battery"><div id="batt"></div><span id="battTxt"></span></div>
+      <div class="row"><span>Request</span><b id="req">none</b></div>
+      <div class="row"><span>Inside W</span><b id="inW">-</b></div>
+      <div class="row"><span id="msLabel">Response guarantee</span><b id="maxsat">-</b></div>
+      <p class="hint" id="msHint"></p>
+    </div>
+
+    <div class="card">
+      <h2>LTL monitors <small>(this run)</small></h2>
+      <table id="monitors"></table>
+    </div>
+
+    <div class="card">
+      <h2>Run stats</h2>
+      <div class="row"><span>Falls / answered</span><b id="sFalls">0 / 0</b></div>
+      <div class="row"><span>Response time mean / max</span><b id="sResp">-</b></div>
+      <div class="row"><span>Fetches / risk avoided</span><b id="sFetch">0</b></div>
+      <div class="row"><span>Stranded</span><b id="sStrand">no</b></div>
+    </div>
+
+    <div class="card">
+      <h2>Model <small id="modelInfo"></small></h2>
+      <div id="params" class="params"></div>
+    </div>
+
+    <div class="card">
+      <h2>Offline evaluation <small>(Python sim, 100 runs × 300 steps)</small></h2>
+      <table id="metrics" class="metrics"></table>
+    </div>
+
+    <div class="card planned">
+      <h2>Medication window <small>planned, not built</small></h2>
+      <div class="clockbar"><div class="win"></div></div>
+      <p>Clock + meds window + DFA state q for ◇(pick ∧ ◇deliver) on M ⊗ A. See the GitHub feature issue.</p>
+    </div>
+    <div class="card planned">
+      <h2>Escort <small>planned, not built</small></h2>
+      <p>escort(k) action: path drawn with the resident, contact risk × α. See the GitHub feature issue.</p>
+    </div>
+
+    <div class="card">
+      <h2>Event log</h2>
+      <ol id="log"></ol>
+    </div>
+  </aside>
+</main>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

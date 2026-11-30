@@ -1,0 +1,5 @@
+policy,stranded_episodes,monitor_violations,falls,unanswered_falls,resp_mean,resp_max,fetches,risk_avoided,outside_W_steps,falls_in_recovery
+dock_wait,0,0,1113,0,2.24,9,0,0.0,0,0
+greedy,198,200,180,7,3.08,8,978,106.724,2864,4
+shield_blind,0,0,1115,0,3.08,9,6017,657.524,0,10
+shield_aware,0,0,1095,0,2.86,10,6109,666.508,0,4
