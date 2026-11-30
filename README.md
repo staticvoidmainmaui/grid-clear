@@ -18,6 +18,20 @@ Then open `web/index.html` by double-clicking it (all data is embedded). If your
 | `python run.py export` | `web/data.js` for the viewer |
 | `python -m pytest tests` | sanity checks (10 tests) |
 
+### Scenario bundle (viewer, below the map)
+There are 9 seeded presets in `web/scenarios.js`, one per slide claim. Each one checks its expected outcome automatically:
+1. Probability-1 response
+2. Door blocked mid-response
+3. Greedy stranded
+4. Shielded recovery
+5. W empty → MaxSat
+6. Recovery gap
+7. Tight-battery heatmap
+8. Held-out ProcTHOR
+9. Long random run
+
+Use **Run scenario** for one preset or **Run all presets** for the whole bundle. You can also edit the text box to write your own, e.g. `at 3 fall kitchen`, `at 1 block hall_arch 6`, `expect M2 ok; stranded no`.
+
 Flags: `--B 10 --kappa 2 --q 0.2 --blocked-cost 0 --p-u 0.02 --p-r 0.15`
 
 ## Model (instructor comments addressed)

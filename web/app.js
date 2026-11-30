@@ -23,9 +23,13 @@
     const p = [b]; while (prev[p[p.length - 1]] !== -1) p.push(prev[p[p.length - 1]]); return p.reverse();
   }
   const toward = (v, g) => { const p = bfsPath(v, g); return p.length > 1 ? p[1] : v; };
-  function sampleIdx(ws) { let x = Math.random() * ws.reduce((a, b) => a + b, 0);
+  function sampleIdx(ws) { let x = rand() * ws.reduce((a, b) => a + b, 0);
     for (let i = 0; i < ws.length; i++) { x -= ws[i]; if (x <= 0) return i; } return ws.length - 1; }
   const P = () => C.params;
+  let rand = Math.random;                       // swapped for a seeded RNG while a scenario runs
+  function seeded(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  let SC = null;                                // active scenario
   const nm = (v) => H.nodes[v].name;
 
   // ------------------------------------------------------------------ geometry
@@ -54,11 +58,11 @@
     DATA.houses.forEach((h, i) => $("house").add(new Option(h.label, i)));
     $("house").onchange = () => loadHouse(+$("house").value);
     $("config").onchange = () => loadConfig(+$("config").value);
-    $("policy").onchange = reset;
+    $("policy").onchange = () => { SC = null; reset(); };
     $("shade").onchange = draw;
     $("play").onclick = togglePlay;
     $("step").onclick = () => { step(); render(); };
-    $("reset").onclick = reset;
+    $("reset").onclick = () => reset();
     $("speed").oninput = () => { if (timer) { togglePlay(); togglePlay(); } };
     $("fall").onclick = () => { const r = $("fallRoom").value; triggerFall(r === "pi" ? null : +r, true); render(); };
     $("block").onclick = () => { const d = +$("door").value; if (!isNaN(d)) { S.blocked[d] = 10;
@@ -67,7 +71,8 @@
     loadHouse(0);
   }
 
-  function loadHouse(i) {
+  function loadHouse(i) { loadHouseNoReset(i); loadConfig(0); }
+  function loadHouseNoReset(i) {
     H = DATA.houses[i];
     mapImg = null;
     if (H.map) { mapImg = new Image(); mapImg.onload = draw; mapImg.src = H.map.png; }
@@ -79,11 +84,11 @@
     $("door").innerHTML = "";
     H.edges.forEach((e, k) => { if (e.door) $("door").add(new Option(`${e.door} (${nm(e.u)}–${nm(e.v)})`, k)); });
     computeView(); resize();
-    loadConfig(0);
+    C = H.configs[0];
   }
 
-  function loadConfig(k) {
-    C = H.configs[k];
+  function loadConfig(k) { C = H.configs[k]; refreshConfigPanel(); SC = null; reset(); }
+  function refreshConfigPanel() {
     const p = P();
     $("modelInfo").textContent = `${C.nPatrol} patrol states · ${C.nResponse} per fall room · solved ${C.solveSeconds}s`;
     $("params").innerHTML = [["B", p.B], ["κ", p.kappa], ["p_u", p.p_u], ["p_r", p.p_r], ["q (doors)", p.q],
@@ -93,7 +98,6 @@
     $("metrics").innerHTML = "<tr><th>policy</th><th>stranded</th><th>LTL fail</th><th>resp mean/max</th><th>fetches</th></tr>" +
       C.metrics.map((m) => `<tr class="${m.policy === "shield_aware" ? "ours" : ""}"><td>${names[m.policy]}</td>` +
         `<td>${m.stranded_episodes}</td><td>${m.monitor_violations}</td><td>${m.resp_mean ?? "-"} / ${m.resp_max ?? "-"}</td><td>${m.fetches}</td></tr>`).join("");
-    reset();
   }
 
   function reset() {
@@ -102,8 +106,15 @@
       blocked: {}, resident: H.residentHome, residentFallen: false, trail: [],
       falls: 0, responses: [], fetches: 0, riskAvoided: 0, stranded: false, tFall: 0,
       mon: { M1: "ok", M2: "ok", M3: "ok", M4: "ok" }, pendFall: null, pendDock: false, lastMove: null };
+    S.minMS = 1; S.recoveryFall = false; S.everInW = false;
     $("log").innerHTML = "";
-    log(`reset: robot at dock (${nm(H.dock)}) with b = ${p.B}`);
+    if (SC) {
+      rand = seeded(SC.seed);
+      if (SC.start) { S.v = SC.start.v; S.b = Math.min(SC.start.b, p.B); }
+      S.recovering = !inW(S.v, S.b, 0);
+      S.events = SC.events.map((e) => ({ ...e, done: false }));
+      log(`scenario "${SC.title}": robot at ${nm(S.v)} with b = ${S.b}${S.recovering ? " (outside W: recovery)" : ""}`);
+    } else { rand = Math.random; S.events = []; log(`reset: robot at dock (${nm(H.dock)}) with b = ${p.B}`); }
     render();
   }
 
@@ -115,7 +126,7 @@
     const nb = neighbors(S.v).find((x) => x.u === a);
     if (!nb || !canMove(S.b)) { S.lastMove = null; return; }
     const forced = (S.blocked[nb.idx] || 0) > 0;
-    if (forced || Math.random() < nb.edge.q) {
+    if (forced || rand() < nb.edge.q) {
       S.b -= p.blocked_cost; S.lastMove = { blockedEdge: nb.idx };
       log(`move ${nm(S.v)}→${nm(a)} blocked at ${nb.edge.door}${p.blocked_cost ? " (−1 battery)" : ""}`);
     } else { S.trail.push(S.v); S.v = a; S.b -= 1; S.lastMove = null; }
@@ -143,6 +154,7 @@
     if (j === null) j = sampleIdx(H.prior);
     S.mode = "response"; S.j = j; S.ph = S.v === j ? 1 : 0; S.tFall = S.t; S.falls++;
     S.resident = j; S.residentFallen = true; S.pendFall = j;
+    if (S.recovering) S.recoveryFall = true;
     if (S.recovering) log("fall during recovery (battery below W): per-fall guarantee not active");
     log(`⚡ FALL in ${nm(j)}${manual ? " (manual)" : ""}: switch to response mode`, "fall");
     if (S.ph === 1) { S.responses.push(0); S.pendFall = null; S.pendDock = true; }
@@ -155,8 +167,26 @@
     if (S.mode === "patrol" && !S.recovering && !inW(S.v, S.b, S.rho)) S.mon.M4 = "bad";
   }
 
+  function runEvents() {
+    for (const e of S.events) {
+      if (e.done) continue;
+      const due = e.t === "recovery" ? (S.recovering && S.mode === "patrol") : S.t >= e.t;
+      if (!due) continue;
+      if (e.kind === "fall") { if (S.mode === "response") continue; e.done = true; triggerFall(e.room, true); }
+      if (e.kind === "block") { e.done = true; S.blocked[e.edge] = e.dur; log(`door ${H.edges[e.edge].door} blocked for ${e.dur} steps (scripted)`); }
+    }
+  }
+  function trackGuarantee() {
+    const b = Math.max(0, S.b);
+    if (S.mode === "response" && C.resp[S.j]) {
+      const R = C.resp[S.j];
+      if (!R.inR[S.v][b][S.ph]) S.minMS = Math.min(S.minMS, R.maxsat[S.v][b][S.ph]);
+    }
+    if (inW(S.v, b, S.rho)) S.everInW = true;
+  }
   function step() {
     if (S.stranded) return;
+    runEvents(); trackGuarantee();
     const p = P();
     for (const k in S.blocked) if (S.blocked[k] > 0) S.blocked[k]--;
     if (S.mode === "patrol") {
@@ -167,16 +197,16 @@
         S.fetches++; S.rho = 0;
         log(`fetch delivered at ${nm(S.v)}`, "good");
       }
-      if (S.rho === 0 && $("autoReq").checked && Math.random() < p.p_r) {
-        S.rho = 1 + Math.floor(Math.random() * H.fetch_targets.length);
+      if (S.rho === 0 && $("autoReq").checked && rand() < p.p_r) {
+        S.rho = 1 + Math.floor(rand() * H.fetch_targets.length);
         log(`fetch request: ${nm(H.fetch_targets[S.rho - 1])}`);
       }
-      if (!S.residentFallen && Math.random() < 0.08) {    // resident wanders, drawn home
+      if (!S.residentFallen && rand() < 0.08) {    // resident wanders, drawn home
         const nbs = neighbors(S.resident).map((x) => x.u);
-        S.resident = Math.random() < 0.5 ? toward(S.resident, H.residentHome) : nbs[Math.floor(Math.random() * nbs.length)];
+        S.resident = rand() < 0.5 ? toward(S.resident, H.residentHome) : nbs[Math.floor(rand() * nbs.length)];
       }
       monitorStep();
-      if ($("autoFalls").checked && Math.random() < p.p_u) triggerFall(null, false);
+      if ($("autoFalls").checked && rand() < p.p_u) triggerFall(null, false);
     } else {
       const ph0 = S.ph;
       applyAction(responseAction(), !!p.recharge_during_response);
@@ -191,7 +221,9 @@
     }
     if (S.b <= 0 && S.v !== H.dock) { S.stranded = true; S.mon.M1 = "bad"; if (S.pendFall !== null) S.mon.M2 = "bad";
       log(`STRANDED in ${nm(S.v)}: battery empty`, "fall"); if (timer) togglePlay(); }
+    trackGuarantee();
     S.t++;
+    if (SC && (S.t >= SC.steps || S.stranded)) finishScenario();
   }
 
   // ------------------------------------------------------------------ rendering
@@ -337,5 +369,125 @@
   }
   setInterval(() => { if (S && S.residentFallen) draw(); }, 100);   // pulse animation
 
+  // ------------------------------------------------------------------ scenarios
+  const PRESETS = window.GRIDCLEAR_SCENARIOS || [];
+
+  function parseScenario(text) {
+    const sc = { title: "custom", slide: "", house: 0, config: 0, policy: "shield_aware", start: null,
+      random: false, seed: 1, events: [], steps: 30, expect: [], note: "" };
+    const errs = [];
+    for (const line of text.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"))) {
+      const r = line.split(/\s+/); const k = r.shift(); const rest = r.join(" ");
+      if (k === "title") sc.title = rest; else if (k === "slide") sc.slide = rest; else if (k === "note") sc.note = rest;
+      else if (k === "house") sc.house = +r[0]; else if (k === "config") sc.config = +r[0];
+      else if (k === "policy") sc.policy = r[0]; else if (k === "random") sc.random = r[0] === "on";
+      else if (k === "seed") sc.seed = +r[0]; else if (k === "steps") sc.steps = +r[0];
+      else if (k === "start") sc.start = { room: r[0], b: +r[1] };
+      else if (k === "at") sc.events.push({ t: r[0] === "recovery" ? "recovery" : +r[0], kind: r[1], arg: r[2], dur: +(r[3] || 8) });
+      else if (k === "expect") sc.expect = rest.split(";").map((x) => x.trim()).filter(Boolean);
+      else errs.push(`unknown line: ${line}`);
+    }
+    if (!["shield_aware", "shield_blind", "dock_wait", "greedy"].includes(sc.policy)) errs.push(`unknown policy "${sc.policy}"`);
+    return { sc, errs };
+  }
+
+  function resolveNames(sc) {
+    const errs = [];
+    const room = (n) => {
+      if (n === "dock") return H.dock;
+      if (n === "pi") return null;
+      const i = H.nodes.findIndex((x) => x.name === n);
+      if (i < 0) errs.push(`no room "${n}" (rooms: ${H.nodes.map((x) => x.name).join(", ")})`);
+      return i;
+    };
+    sc.start = sc.start ? { ...sc.start, v: room(sc.start.room) } : { v: H.dock, b: P().B };
+    for (const e of sc.events) {
+      if (e.kind === "fall") e.room = room(e.arg);
+      else if (e.kind === "block") {
+        e.edge = H.edges.findIndex((x) => x.door === e.arg);
+        if (e.edge < 0) errs.push(`no door "${e.arg}" (doors: ${H.edges.filter((x) => x.door).map((x) => x.door).join(", ")})`);
+      } else errs.push(`unknown event "${e.kind}" (use fall or block)`);
+    }
+    return errs;
+  }
+
+  function loadScenario(text) {
+    if (timer) togglePlay();
+    const { sc, errs } = parseScenario(text);
+    if (sc.house >= DATA.houses.length) errs.push(`house ${sc.house} does not exist (0..${DATA.houses.length - 1})`);
+    if (errs.length) { showScenario(sc, errs); return null; }
+    $("house").value = String(sc.house); loadHouseNoReset(sc.house);
+    if (sc.config >= H.configs.length) { showScenario(sc, [`config ${sc.config} does not exist for this house`]); return null; }
+    $("config").value = String(sc.config); C = H.configs[sc.config]; refreshConfigPanel();
+    $("policy").value = sc.policy; $("autoFalls").checked = sc.random; $("autoReq").checked = sc.random;
+    const e2 = resolveNames(sc);
+    if (e2.length) { showScenario(sc, e2); return null; }
+    SC = sc; reset(); showScenario(sc, []);
+    return sc;
+  }
+
+  function checks(sc) {
+    const fin = { M1: S.mon.M1, M2: S.pendFall !== null ? "bad" : S.mon.M2, M3: S.pendDock ? "bad" : S.mon.M3, M4: S.mon.M4 };
+    return sc.expect.map((x) => {
+      let m, ok = false, got = "?";
+      if ((m = x.match(/^(M[1-4])\s+(ok|bad)$/))) { got = fin[m[1]]; ok = got === m[2]; }
+      else if ((m = x.match(/^stranded\s+(yes|no)$/))) { got = S.stranded ? "yes" : "no"; ok = got === m[1]; }
+      else if ((m = x.match(/^answered>=(\d+)$/))) { got = S.responses.length; ok = got >= +m[1]; }
+      else if ((m = x.match(/^maxsat([<=])1$/))) { got = S.minMS.toFixed(3); ok = m[1] === "<" ? S.minMS < 1 : S.minMS === 1; }
+      else if ((m = x.match(/^recovery=(yes|no)$/))) { got = S.recoveryFall ? "yes" : "no"; ok = got === m[1]; }
+      else if ((m = x.match(/^inW=(yes|no)$/))) { got = S.everInW ? "yes" : "no"; ok = got === m[1]; }
+      return { x, ok, got };
+    });
+  }
+
+  function finishScenario() {
+    if (timer) togglePlay();
+    const res = checks(SC);
+    const pass = res.length > 0 && res.every((r) => r.ok);
+    $("scResult").innerHTML = `<b class="${pass ? "ok" : "bad"}">${pass ? "PASS" : "FAIL"}</b> after ${S.t} steps` +
+      "<ul>" + res.map((r) => `<li>${r.ok ? "✅" : "❌"} <code>${r.x}</code> (got ${r.got})</li>`).join("") + "</ul>";
+    log(`scenario finished: ${pass ? "PASS" : "FAIL"}`, pass ? "good" : "fall");
+    window.__lastScenario = { title: SC.title, pass, res };
+    SC = null;
+  }
+
+  function showScenario(sc, errs) {
+    $("scTitle").textContent = sc.title + (sc.slide ? `  ·  slide: ${sc.slide}` : "");
+    $("scNote").textContent = sc.note || "";
+    $("scExpect").innerHTML = sc.expect.length ? "Expected: " + sc.expect.map((x) => `<code>${x}</code>`).join(" ") : "";
+    $("scResult").innerHTML = errs.length
+      ? `<b class="bad">Cannot load:</b><ul>${errs.map((e) => `<li>${e}</li>`).join("")}</ul>`
+      : '<span class="pend">loaded: press Run scenario (or Step)</span>';
+  }
+
+  function runAll() {
+    const rows = [];
+    for (const t of PRESETS) {
+      const sc = loadScenario(t);
+      if (!sc) { rows.push([parseScenario(t).sc.title, false, "load error"]); continue; }
+      let guard = 0;
+      while (SC && guard++ < 3000) step();
+      const L = window.__lastScenario;
+      rows.push([sc.title, L.pass, L.res.filter((r) => !r.ok).map((r) => `${r.x} (got ${r.got})`).join(", ")]);
+    }
+    render();
+    $("scResult").innerHTML = `<b>All presets: ${rows.filter((r) => r[1]).length}/${rows.length} pass</b><ul>` +
+      rows.map(([t, p, why]) => `<li>${p ? "✅" : "❌"} ${t}${why ? ` <small>${why}</small>` : ""}</li>`).join("") + "</ul>";
+    window.__allResults = rows;
+    return rows;
+  }
+
+  function initScenarios() {
+    PRESETS.forEach((t, i) => $("scPreset").add(new Option(`${i + 1}. ${parseScenario(t).sc.title}`, i)));
+    $("scPreset").onchange = () => { $("scText").value = PRESETS[+$("scPreset").value]; loadScenario($("scText").value); };
+    $("scText").value = PRESETS[0] || "";
+    $("scLoad").onclick = () => loadScenario($("scText").value);
+    $("scRun").onclick = () => { if (loadScenario($("scText").value)) togglePlay(); };
+    $("scClear").onclick = () => { SC = null; $("scResult").innerHTML = ""; reset(); };
+    $("scAll").onclick = runAll;
+    window.__runAll = runAll;
+  }
+
   init();
+  initScenarios();
 })();

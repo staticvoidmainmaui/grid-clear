@@ -52,6 +52,36 @@
       <span><i class="line blocked"></i>blocked door</span>
       <span><i class="line path"></i>response path</span>
     </div>
+    <div class="scenarios">
+      <h2>Scenarios <small>matched to the slides, seeded, checked automatically. Edit the text or write your own below</small></h2>
+      <div class="scbar">
+        <select id="scPreset"></select>
+        <button id="scLoad">Load</button>
+        <button id="scRun" class="primary">&#9654; Run scenario</button>
+        <button id="scAll">Run all presets</button>
+        <button id="scClear">Clear (free play)</button>
+      </div>
+      <div class="scgrid">
+        <textarea id="scText" spellcheck="false"></textarea>
+        <div class="scinfo">
+          <div id="scTitle" class="sctitle"></div>
+          <p id="scNote"></p>
+          <p id="scExpect"></p>
+          <div id="scResult"></div>
+          <details><summary>Scenario syntax</summary><pre>title &lt;text&gt;   slide &lt;text&gt;   note &lt;text&gt;
+house &lt;index&gt;  config &lt;index&gt;   (dropdown order, from 0)
+policy shield_aware | shield_blind | dock_wait | greedy
+start &lt;room|dock&gt; &lt;battery&gt;
+random on|off   (random falls + fetch requests)
+seed &lt;n&gt;   steps &lt;n&gt;
+at &lt;t&gt; fall &lt;room|pi&gt;
+at recovery fall &lt;room|pi&gt;   (fires while recharging below W)
+at &lt;t&gt; block &lt;door&gt; &lt;duration&gt;
+expect M1 ok; M2 bad; stranded no; answered&gt;=1;
+       maxsat=1; maxsat&lt;1; recovery=yes; inW=yes</pre></details>
+        </div>
+      </div>
+    </div>
   </section>
 
   <aside>
@@ -107,6 +137,7 @@
   </aside>
 </main>
 <script src="data.js"></script>
+<script src="scenarios.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -52,3 +52,17 @@ td, th { padding: 3px 4px; border-bottom: 1px solid var(--line); text-align: lef
 #log { margin: 0; padding-left: 18px; max-height: 180px; overflow: auto; font-size: 12px; }
 #log li.fall { color: var(--danger); } #log li.good { color: var(--ok); }
 @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+
+.scenarios { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.scenarios h2 { font-size: 13px; margin: 0 0 6px; text-transform: uppercase; letter-spacing: .04em; color: #444; }
+.scenarios h2 small { text-transform: none; letter-spacing: 0; color: var(--muted); font-weight: 400; }
+.scbar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+button.primary { background: var(--robot); color: #fff; border-color: var(--robot); }
+.scgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+#scText { width: 100%; min-height: 230px; font: 12px/1.45 ui-monospace, Consolas, monospace; padding: 8px; border: 1px solid #c9c7bf; border-radius: 6px; resize: vertical; }
+.scinfo { font-size: 13px; }
+.sctitle { font-weight: 700; margin-bottom: 4px; }
+.scinfo p { margin: 4px 0; color: #333; }
+.scinfo ul { margin: 4px 0; padding-left: 18px; }
+.scinfo pre { font-size: 11px; background: #f6f5f1; padding: 6px; border-radius: 6px; white-space: pre-wrap; }
+@media (max-width: 1000px) { .scgrid { grid-template-columns: 1fr; } }
