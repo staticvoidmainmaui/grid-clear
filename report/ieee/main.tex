@@ -1,0 +1,120 @@
+% grid-clear final report -- IEEE conference skeleton.
+% Built by `python run.py report --zip` into out/report/ (copy of this file + numbers.tex + tables/ + figures/).
+% Every number in the prose is a macro from numbers.tex, so re-running the pipeline updates the paper.
+% Sections hold short factual stubs: rewrite them in your own words.
+\documentclass[conference]{IEEEtran}
+\usepackage{graphicx,booktabs,amsmath,amssymb,url,pifont}
+\usepackage[hidelinks]{hyperref}
+\newcommand{\cmark}{\ding{51}}
+\newcommand{\xmark}{\ding{55}}
+\newcommand{\tabin}[1]{\IfFileExists{tables/#1.tex}{\input{tables/#1.tex}}{}}
+\input{numbers.tex}
+
+\begin{document}
+\title{grid-clear: Risk-Aware Standby Positioning for an Assistive Home Robot with Almost-Sure Battery and Response Guarantees}
+\author{\IEEEauthorblockN{Alejandro Diaz \quad Ziyin Liu}\IEEEauthorblockA{EEL4930 Formal Methods in Robotics and AI}}
+\maketitle
+
+\begin{abstract}
+An assistive robot shares a house with an older adult who walks with a walker. It fetches things, must reach the
+resident after a fall, and must never run out of battery away from its dock. We model the house as a Markov decision
+process with random door blocking and compute, with an almost-sure attractor, the set $W$ of states from which every
+possible fall room and then the dock can be reached with probability~1. A shield keeps patrol inside $W$; inside it,
+value iteration maximizes useful fetches, optionally weighted by a fall-risk prior derived from a toe-contact model.
+On the AWS Small House ($|W| = \Wsize$ of \nPatrol{} patrol states), shielded policies never strand outside a known
+recovery gap, while a greedy baseline strands in \strandGreedy{} of \nRuns{} runs.
+\end{abstract}
+
+\section{Introduction}
+\textbf{Thesis.} An assistive home robot can be guaranteed, with probability 1, to never get stranded and to reach
+every fall, while still doing as many useful fetches as possible.
+% TODO: motivation (post-hospital resident, walker), why "rarely" is not acceptable, contributions list.
+
+\section{Model}
+% States s=(v,b,rho), actions = neighbor or stay, door blocking q_e, recharge kappa, falls p_u ~ pi, fetches p_r.
+\tabin{params}
+
+\section{Hard Tier: Almost-Sure Response}
+% R_j = almost-sure attractor to (reach j, then dock) [Baier & Katoen; de Alfaro]; W = greatest fixed point inside
+% the intersection of R_j with a W-preserving action; shield [Alshiekh et al.]; on a fall, switch to the SSP policy
+% inside R_j (rank-lowering moves) -- finite expected time, hence probability 1.
+With $B=\Bcap$, $\kappa=\kappaVal$ and $q=\qVal$, $|W| = \Wsize$ (\Wpct\%) of the \nPatrol{} patrol states. The robot needs at
+least \minBDock{} battery units at the dock and up to \minBMax{} in the far rooms (Fig.~\ref{fig:heatmap}). No state is
+safe for $B < \Bmin$ (Table~\ref{tab:sweep}).
+
+\begin{figure*}[t]\centering\includegraphics[width=\textwidth]{figures/figA_heatmap.pdf}
+\caption{AWS Small House: minimum battery to be inside $W$ per room ($B=\Bcap$, $\kappa=\kappaVal$, $q=\qVal$). Dashed edges are
+doors that block at random.}\label{fig:heatmap}\end{figure*}
+
+\section{Fallback When Probability 1 Is Impossible}
+% MaxSat (gamma = 1 value iteration) [constrained MDPs, Altman].
+If a blocked attempt costs battery, $W=\emptyset$ for every $B$; MaxSat still reaches the fall room and then the dock
+with probability \maxsatCostOne{} from the dock at $B=\Bcap$ (Fig.~\ref{fig:sweep}).
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{figures/figB_sweep.pdf}
+\caption{Fraction of patrol states in $W$ vs battery capacity, and the MaxSat fallback when $W=\emptyset$.}
+\label{fig:sweep}\end{figure}
+\tabin{sweep}
+
+\section{Fall-Risk Prior (HomeClear)}
+% Toe-contact probability per stride by obstacle height (Frontiers in Human Neuroscience 2014), hazard heights,
+% strides per room; which heights are assumptions. W does not depend on the prior's values.
+The prior puts the most mass on the \priorTopRoom{} ($\pi = \priorTop$), Table~\ref{tab:prior_rooms}.
+\tabin{prior_hazards}
+\tabin{prior_rooms}
+
+\section{Evaluation}
+\tabin{policies}
+Over \nRuns{} runs, the shielded policies strand \strandAware{} (risk-aware) and \strandBlind{} (risk-blind) times;
+\strandBlindLThree{} of those happen inside the recovery gap (Section~\ref{sec:limits}). Greedy without the shield
+strands in \strandGreedy{} runs. Risk-aware reaches the fall room in \respAware{}~$\pm$~\respAwareCI{} steps versus
+\respBlind{}~$\pm$~\respBlindCI{} for risk-blind (\speedupPct\% faster; p95 \respAwarePNinetyFive{} vs
+\respBlindPNinetyFive{}) with a similar number of fetches.
+
+\subsection{Fat tail: when the prior is wrong}
+% Teacher's point: risk-aware trades the worst case for the average; compare whole distributions.
+With the correct prior risk-aware averages \tailCorrectAware{} vs \tailCorrectBlind{} steps; with an inverted prior
+\tailInvertedAware{} vs \tailInvertedBlind{} (Table~\ref{tab:tails}, Fig.~\ref{fig:tails}). Across \tailRuns{} runs,
+all \tailStrandAll{} strandings occur in the recovery gap (\tailStrandLThree{}).
+\tabin{tails}
+\begin{figure*}[t]\centering\includegraphics[width=\textwidth]{figures/figD_tails.pdf}
+\caption{(a) Response-time CDF under the correct prior. (b) Mean, p95 and max when falls follow a misspecified
+prior.}\label{fig:tails}\end{figure*}
+
+\subsection{Scenarios}
+% Each scenario states the claim it evidences (T1, T2) or the limit it documents (L1-L4), and whether the robot met
+% its objectives -- a "contrast" run reproduces as predicted while the baseline robot fails.
+\nReproduced{} of \nScenarios{} scenarios reproduce as predicted (Table~\ref{tab:scenarios}).
+\tabin{scenarios}
+
+\subsection{Held-out houses}
+On \nHeldout{} ProcTHOR houses (\heldoutRoomsMin--\heldoutRoomsMax{} rooms) never used for tuning, a non-empty $W$
+exists in every house from $B=\heldoutAllFrom$ (Fig.~\ref{fig:heldout}). The solver is model-based, so this tests the
+pipeline and parameters, not a learned policy.
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{figures/figC_heldout.pdf}
+\caption{Fraction of held-out houses with $W\neq\emptyset$ vs battery capacity.}\label{fig:heldout}\end{figure}
+\tabin{heldout}
+
+\section{Robot Stack Proof of Concept (TurtleBot3 + Nav2)}
+% Same policy, shield and monitors; Nav2 executes one edge per goal; failure = blocked; calibration of q_e.
+\tabin{nav2_calibration}
+
+\section{Limitations}\label{sec:limits}
+\textbf{L1} Probability 1 needs free waiting: if a blocked try drains battery, no state is safe and only MaxSat remains.
+\textbf{L2} Eventual response, not a deadline: a door can stay blocked arbitrarily long.
+\textbf{L3} Recovery gap: right after a response the robot may be outside $W$ while recharging; a second fall then has no
+probability-1 guarantee.
+\textbf{L4} The guarantee assumes doors block at random. A door held shut on purpose is outside the model.
+
+\section{Conclusion}
+% Future work: escort on risky routes, medication windows as an LTL product, automatic node placement for new houses.
+
+\begin{thebibliography}{9}
+\bibitem{baier} C.~Baier and J.-P.~Katoen, \emph{Principles of Model Checking}. MIT Press, 2008.
+\bibitem{dealfaro} L.~de~Alfaro, ``Formal verification of probabilistic systems,'' Ph.D. dissertation, Stanford Univ., 1997.
+\bibitem{shield} M.~Alshiekh \emph{et al.}, ``Safe reinforcement learning via shielding,'' in \emph{Proc. AAAI}, 2018.
+\bibitem{altman} E.~Altman, \emph{Constrained Markov Decision Processes}. Chapman \& Hall/CRC, 1999.
+\bibitem{mtc} Frontiers in Human Neuroscience, 2014, minimum toe clearance in older adults, doi:10.3389/fnhum.2014.00243.
+\bibitem{procthor} M.~Deitke \emph{et al.}, ``ProcTHOR: Large-scale embodied AI using procedural generation,'' in \emph{NeurIPS}, 2022.
+\bibitem{nav2} S.~Macenski \emph{et al.}, ``The Marathon 2: A navigation system,'' in \emph{Proc. IROS}, 2020.
+\end{thebibliography}
+\end{document}

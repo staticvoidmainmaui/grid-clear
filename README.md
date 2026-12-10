@@ -89,3 +89,41 @@ The robot uses it to wait near the rooms where a fall is most likely and to valu
 `python run.py prior` writes `out/prior.csv` (per room) and `out/prior_hazards.csv`. W and the min-battery heatmap do
 not depend on the prior's values (only on which rooms have pi > 0), so Fig A and the W column of Fig B are unchanged.
 
+
+## Scenarios: thesis verdicts (#9)
+
+Every scenario (viewer box under the map, or `web/scenarios.js`) states the **claim** it evidences and its **role**:
+
+| Claim | Meaning |
+|---|---|
+| T1 | never stranded (probability 1) |
+| T2 | every fall reached, then the dock (probability 1) |
+| L1 | probability 1 needs free waiting (blocked try costs battery: W empty, MaxSat only) |
+| L2 | eventual response, not a deadline |
+| L3 | recovery gap: a fall while recharging below W has no probability-1 guarantee |
+| L4 | forced (adversarial) door blocks are outside the model |
+
+Role: `supports` (ours meets the claim), `contrast` (a baseline fails, showing why the shield is needed), `limit`
+(documents where the guarantee does not apply). A run reports three separate things:
+
+1. **Reproduced**: every `expect` line held, so the experiment went as predicted.
+2. **Objectives**: never stranded (M1), fall reached (M2), back to dock (M3), shield held (M4), guarantee available
+   (MaxSat = 1), shown **regardless of what was expected**. The greedy contrast run reproduces but shows a red M1.
+3. **Meaning**: one sentence tying the outcome to the claim, e.g. *"Supports T1 by contrast: without the shield, the
+   robot fails: never stranded ..."*.
+
+`python run.py scenarios` runs the same bundle headless (the Python runner reads `web/scenarios.js`) and writes
+`out/scenarios.csv`. In the viewer, **Run all presets**, then **Copy table (Markdown / LaTeX)**; **Save map PNG**
+downloads the current map as a figure.
+
+## IEEE report kit
+
+`python run.py all` ends with `python run.py report --zip`, which writes `out/report/`:
+
+- `figures/figA..figD.{pdf,png}`: vector figures sized for IEEE columns (3.5 in / 7.16 in), no titles (use captions)
+- `tables/*.tex`: booktabs tables (parameters, prior, policies with mean ± CI / p95 / max, fat tail, W sweep,
+  held-out houses, scenario verdicts, Nav2 calibration once it exists)
+- `numbers.tex`: one `\newcommand` per number quoted in the prose (`\Wsize`, `\respAware`, `\strandGreedy`, ...), so
+  re-running the pipeline updates the paper; `results.json` has the same numbers for scripts
+- `main.tex`: IEEEtran skeleton (template in `report/ieee/main.tex`) that inputs all of the above
+- `overleaf.zip`: upload to Overleaf as a new project and compile

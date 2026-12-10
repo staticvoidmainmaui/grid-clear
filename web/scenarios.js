@@ -1,8 +1,12 @@
 /* Scenario bundle: one preset per slide claim. Same text format as the box under the map.
+   claim: thesis claim (T1 never stranded, T2 every fall reached) or known limit (L1-L4) the run evidences;
+   role: supports | contrast (a baseline failing shows why the shield is needed) | limit.
    Add or edit freely; house/config indices follow the dropdown order (from 0). */
 window.GRIDCLEAR_SCENARIOS = [
 `title Probability-1 response
 slide Hard tier: almost-sure attractor + switch to reach
+claim T2
+role supports
 house 0
 config 0
 policy shield_aware
@@ -16,6 +20,8 @@ note The robot starts at the dock inside W. A fall in the bedroom switches it to
 
 `title Door blocked mid-response
 slide Random door blocking: almost-sure, not sure
+claim T2 L2
+role supports
 house 0
 config 0
 policy shield_aware
@@ -30,6 +36,8 @@ note The hall arch is blocked for 6 steps right as the robot leaves for the stud
 
 `title Greedy without shield gets stranded
 slide Baseline: greedy, no shield
+claim T1
+role contrast
 house 0
 config 0
 policy greedy
@@ -43,6 +51,8 @@ note The robot is in the kitchen with 4 battery when a fall happens in the bedro
 
 `title Same state, shielded: recover first
 slide Shield: outside W, go back inside first
+claim T1 T2
+role supports
 house 0
 config 0
 policy shield_aware
@@ -56,6 +66,8 @@ note Same start, but shielded. (kitchen, b=4) is outside W, so the robot heads t
 
 `title W empty: MaxSat fallback
 slide Fix 1: MaxSat when W is empty (a blocked attempt costs 1)
+claim L1
+role limit
 house 0
 config 2
 policy shield_aware
@@ -69,6 +81,8 @@ note With blocked_cost = 1, repeated blocking can drain the battery, so no room 
 
 `title Recovery gap (known limit)
 slide Honest limit: a second fall while recharging
+claim L3
+role limit
 house 0
 config 1
 policy shield_aware
@@ -83,6 +97,8 @@ note With B=6, the bedroom response brings the robot back to the dock with batte
 
 `title Tight battery heatmap
 slide Fix 2 figure A at B = 6
+claim T1
+role supports
 house 0
 config 1
 policy shield_aware
@@ -95,6 +111,8 @@ note B=6 shrinks W, and the far rooms need the full 6. Watch the room shading (m
 
 `title Held-out ProcTHOR house
 slide Held-out: an unseen layout, re-solved
+claim T1 T2
+role supports
 house 1
 config 0
 policy shield_aware
@@ -108,6 +126,8 @@ note A ProcTHOR test house never used for tuning. W and the policies are re-solv
 
 `title Long random run (risk-aware)
 slide Evaluation: random falls + fetches
+claim T1 T2
+role supports
 house 0
 config 0
 policy shield_aware
@@ -120,6 +140,8 @@ note 300 steps with random falls (p_u), fetch requests (p_r) and door blocking. 
 
 `title Unlikely-room fall (fat tail)
 slide Sprint 3: risk-aware vs risk-blind, the tail
+claim T2
+role supports
 house 0
 config 0
 policy shield_aware

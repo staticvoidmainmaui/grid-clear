@@ -58,8 +58,8 @@ def tails_rows(S: dict, episodes: int = 1000, steps: int = 300) -> list[dict]:
     return rows
 
 
-def fig_d(rows: list[dict], path: Path | None = None) -> Path:
-    fig, (a, b) = plt.subplots(1, 2, figsize=(11, 4.2))
+def fig_d(rows: list[dict], path: Path | None = None, figsize=(11, 4.2), title: bool = True) -> Path:
+    fig, (a, b) = plt.subplots(1, 2, figsize=figsize)
     for r in rows:
         if r["mode"] != "correct":
             continue
@@ -68,8 +68,8 @@ def fig_d(rows: list[dict], path: Path | None = None) -> Path:
                label=f"{LABEL[r['policy']]}: mean {r['resp_mean']}, p95 {r['resp_p95']}, max {r['resp_max']}")
     a.set_xlabel("response time (steps from fall to reaching the room)")
     a.set_ylabel("fraction of falls answered")
-    a.set_title("(a) response-time CDF, falls drawn from the HomeClear prior")
-    a.legend(fontsize=8, loc="lower right")
+    a.set_title("(a) response-time CDF, falls drawn from the HomeClear prior" if title else "(a) response-time CDF (prior correct)")
+    a.legend(fontsize=8 if title else 6, loc="lower right")
     a.grid(alpha=0.3)
     width = 0.13
     stats = [("resp_mean", "mean", ""), ("resp_p95", "p95", "//"), ("resp_max", "max", "..")]
@@ -79,16 +79,17 @@ def fig_d(rows: list[dict], path: Path | None = None) -> Path:
             ys = [next(r[key] for r in rows if r["mode"] == mode and r["policy"] == pol) for mode in MODES]
             b.bar(xs, ys, width, color=color, hatch=hatch, edgecolor="white",
                   label=f"{LABEL[pol]} {name}")
+    b.set_title("(b) true fall distribution vs the planner's prior" if title else "(b) misspecified prior")
     b.set_xticks(range(len(MODES)))
     b.set_xticklabels(["prior correct", "uniform", "inverted", "shuffled"])
     b.set_ylabel("response time (steps)")
-    b.set_title("(b) true fall distribution vs the planner's prior")
     b.set_ylim(0, 1.35 * max(r["resp_max"] for r in rows))
-    b.legend(fontsize=7, ncol=2, loc="upper center")
-    fig.suptitle("Fig D: fat tail, risk-aware vs risk-blind (shield and fall response identical)")
+    b.legend(fontsize=7 if title else 5.5, ncol=2, loc="upper center")
+    if title:
+        fig.suptitle("Fig D: fat tail, risk-aware vs risk-blind (shield and fall response identical)")
     fig.tight_layout()
     path = path or OUT / "figD_tails.png"
     path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, dpi=130, bbox_inches="tight")
+    fig.savefig(path, dpi=130 if title else 300, bbox_inches="tight")
     plt.close(fig)
     return path

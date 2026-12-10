@@ -1,0 +1,22 @@
+\begin{table*}[t]
+\centering
+\footnotesize
+\caption{Scenario bundle. Repr.: the run went as predicted. M1--M4, G: robot objectives (never stranded, fall reached, back to dock, shield held, probability-1 guarantee available), shown regardless of what was expected, so a contrast run shows a failure.}
+\label{tab:scenarios}
+\begin{tabular}{llcccccc}
+\toprule
+Scenario & Claim / role & Repr. & M1 & M2 & M3 & M4 & G \\
+\midrule
+Probability-1 response & T2 / supports & \cmark & \cmark & \cmark & \cmark & \cmark & \cmark \\
+Door blocked mid-response & T2 L2 / supports & \cmark & \cmark & \cmark & \cmark & \cmark & \cmark \\
+Greedy without shield gets stranded & T1 / contrast & \cmark & \xmark & \cmark & \xmark & \cmark & \xmark \\
+Same state, shielded: recover first & T1 T2 / supports & \cmark & \cmark & \cmark & \cmark & \cmark & \cmark \\
+W empty: MaxSat fallback & L1 / limit & \cmark & \cmark & \cmark & \cmark & \cmark & \xmark \\
+Recovery gap (known limit) & L3 / limit & \cmark & \xmark & \xmark & \cmark & \cmark & \xmark \\
+Tight battery heatmap & T1 / supports & \cmark & \cmark & \cmark & \cmark & \cmark & \cmark \\
+Held-out ProcTHOR house & T1 T2 / supports & \cmark & \cmark & \cmark & \cmark & \cmark & \cmark \\
+Long random run (risk-aware) & T1 T2 / supports & \cmark & \cmark & \cmark & \cmark & \cmark & \cmark \\
+Unlikely-room fall (fat tail) & T2 / supports & \cmark & \cmark & \cmark & \cmark & \cmark & \cmark \\
+\bottomrule
+\end{tabular}
+\end{table*}

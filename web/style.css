@@ -77,6 +77,11 @@ table.chk td { padding: 2px 4px; border-bottom: 1px solid var(--line); }
 table.chk tr:last-child td { border-bottom: 0; }
 table.chk td:first-child { width: 16px; }
 table.chk td.got { color: var(--muted); text-align: right; }
+.scbar .sep { width: 1px; height: 22px; background: var(--line); margin: 0 2px; align-self: center; }
+.objs { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; }
+.objs span { white-space: nowrap; }
+.meaning { font-size: 12.5px; }
+.claimtxt small { color: var(--muted); }
 .verdict { font-weight: 700; } .verdict.ok { color: var(--ok); } .verdict.bad { color: var(--danger); }
 .scinfo pre { font-size: 11px; background: #f6f5f1; padding: 6px; border-radius: 6px; white-space: pre-wrap; }
 @media (max-width: 1000px) { .scgrid { grid-template-columns: 1fr; } }

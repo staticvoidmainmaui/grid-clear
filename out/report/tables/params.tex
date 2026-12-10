@@ -1,0 +1,21 @@
+\begin{table}[t]
+\centering
+\footnotesize
+\caption{Model parameters (AWS Small House, default configuration).}
+\label{tab:params}
+\begin{tabular}{lll}
+\toprule
+Symbol & Meaning & Value \\
+\midrule
+$B$ & battery capacity & 10 \\
+$\kappa$ & recharge per step at the dock & 2 \\
+$q_e$ & door blocking probability per attempt & 0.2 \\
+$p_u$ & fall probability per step & 0.02 \\
+$p_r$ & fetch request probability per idle step & 0.15 \\
+$\gamma$ & soft-tier discount & 0.95 \\
+$\lambda,\mu$ & risk bonus / readiness weight (risk-aware) & 1, 0.05 \\
+$|S|$ & patrol states $(v,b,\rho)$ & 396 \\
+ & response states per fall room $(v,b,\mathit{phase})$ & 198 \\
+\bottomrule
+\end{tabular}
+\end{table}
