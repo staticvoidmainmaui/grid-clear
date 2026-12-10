@@ -155,6 +155,8 @@ def run(text_or_sc, mover_factory=GraphMover, trace: bool = False) -> dict:
     if sc["start"]:
         st["v"], st["b"] = room(sc["start"]["room"]), min(sc["start"]["b"], P.B)
     st["recovering"] = not in_w(st["v"], st["b"], 0)
+    if hasattr(mover, "begin"):            # Nav2: drive to the start node first (untimed setup)
+        mover.begin(st["v"])
     events = []
     for e in sc["events"]:
         e = dict(e, done=False)
@@ -282,7 +284,10 @@ def run(text_or_sc, mover_factory=GraphMover, trace: bool = False) -> dict:
         st["t"] += 1
         if st["t"] >= sc["steps"] or st["stranded"]:
             break
-    return verdict(sc, st, mover.name)
+    out = verdict(sc, st, mover.name)
+    if hasattr(mover, "hops"):
+        out["hops"] = mover.hops
+    return out
 
 
 # ------------------------------------------------------------------ verdict
@@ -358,6 +363,20 @@ def verdict(sc, st, backend: str) -> dict:
     if st["log"]:
         out["trace"] = st["log"]
     return out
+
+
+def find(name: str) -> str:
+    """Preset text by 1-based index or by (part of) its title."""
+    presets = load_presets()
+    if name.isdigit():
+        return presets[int(name) - 1]
+    hits = [t for t in presets if name.lower() in parse(t)[0]["title"].lower()]
+    if len(hits) != 1:
+        raise ValueError(f'"{name}" matches {len(hits)} presets; use the number (1..{len(presets)})')
+    return hits[0]
+
+
+NAV2_DEMOS = [1, 2, 4, 3]   # thesis-relevant robot-behaviour presets (#10), in demo order
 
 
 def run_all(mover_factory=GraphMover) -> list[dict]:

@@ -1,0 +1,24 @@
+\begin{table}[t]
+\centering
+\footnotesize
+\caption{Nav2 open-door calibration in Gazebo: single-hop success and mean hop time per edge, and the door blocking probability assumed by the model vs.\ after folding in the measured failure rate, $q' = 1-(1-q)(1-f)$.}
+\label{tab:nav2_calibration}
+\begin{adjustbox}{max width=\columnwidth}
+\begin{tabular}{llrrrr}
+\toprule
+Edge & Door & Success & Time (s) & $q$ model & $q$ calibrated \\
+\midrule
+bedroom-hall\_w & bedroom\_door & 10/10 & 14.03 & 0.20 & 0.20 \\
+study-hall\_w & study\_door & 10/10 & 16.37 & 0.20 & 0.20 \\
+hall\_w-living & hall\_arch & 10/10 & 12.21 & 0.20 & 0.20 \\
+living-gym & -- & 10/10 & 17.78 & 0.00 & 0.00 \\
+living-tv & -- & 10/10 & 31.61 & 0.00 & 0.00 \\
+living-dining & dining\_door & 10/10 & 32.2 & 0.20 & 0.20 \\
+tv-entry & -- & 10/10 & 23.07 & 0.00 & 0.00 \\
+dining-kitchen & -- & 10/10 & 12.35 & 0.00 & 0.00 \\
+dining-entry & entry\_door & 10/10 & 16.83 & 0.20 & 0.20 \\
+entry-kitchen & -- & 10/10 & 10.67 & 0.00 & 0.00 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}

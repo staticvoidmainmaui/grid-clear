@@ -3,6 +3,7 @@
 \footnotesize
 \caption{Policy comparison, 200 runs $\times$ 300 steps each. Response time in steps from the fall to reaching the room (95\% CI of the mean). ``of which L3'' counts strandings inside the recovery gap.}
 \label{tab:policies}
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{lrrrrrr}
 \toprule
 Policy & Stranded & of which L3 & Spec fail & Resp. mean $\pm$ CI & p95 / max & Fetches \\
@@ -13,4 +14,5 @@ Shielded, risk-blind & 1 & 1 & 1 & 3.07 $\pm$ 0.1 & 6 / 9 & 6,036 \\
 \textbf{Shielded, risk-aware (ours)} & 0 & 0 & 0 & 2.8 $\pm$ 0.09 & 5 / 10 & 6,101 \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table*}

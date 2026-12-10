@@ -80,14 +80,24 @@ def house_payload(house, presets) -> dict:
     d["configs"] = []
     for label, kw in presets:
         P = Params(**kw)
-        house.set_door_q(P.q)
+        house.set_door_q(P.q, P.edge_q)
         d["configs"].append({"label": label, **config_payload(house, P)})
     return d
 
 
+def calibrated_preset():
+    """(label, params) from out/nav2/params_calibrated.json, if a Nav2 calibration was run (#10)."""
+    path = WEB.parent / "out" / "nav2" / "params_calibrated.json"
+    if not path.exists():
+        return None
+    d = json.loads(path.read_text(encoding="utf-8"))
+    return ("B=10, κ=2, q calibrated in Nav2 (Gazebo)", dict(B=10, kappa=2, blocked_cost=0, edge_q=d["edge_q"]))
+
+
 def export(n_heldout: int = 3) -> Path:
     houses = []
-    a = house_payload(aws.build(), PRESETS)
+    cal = calibrated_preset()
+    a = house_payload(aws.build(), PRESETS + ([cal] if cal else []))
     a["map"] = {"png": _map_png(), "extent": VIEW}
     a["label"] = "AWS Small House (design house)"
     houses.append(a)

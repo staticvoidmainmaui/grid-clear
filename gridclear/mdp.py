@@ -16,7 +16,7 @@ Fetch requests arrive with probability p_r when none is pending, target uniform.
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 
 from .house import House
 
@@ -34,6 +34,7 @@ class Params:
     mu: float = 0.0            # risk-aware readiness: penalty on expected distance to the fall room
     fetch_reward: float = 1.0
     recharge_during_response: bool = False   # may the robot top up at the dock before reaching j?
+    edge_q: dict = field(default_factory=dict)   # per-edge override {"u-v": q} (Nav2-calibrated preset)
 
     def to_dict(self) -> dict:
         return asdict(self)

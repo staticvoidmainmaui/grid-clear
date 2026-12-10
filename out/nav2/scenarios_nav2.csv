@@ -1,0 +1,5 @@
+title,claim,role,policy,backend,reproduced,steps,falls,answered,stranded,min_maxsat,obj_M1,obj_M2,obj_M3,obj_M4,obj_G,meaning
+Probability-1 response,T2,supports,shield_aware,nav2,True,25,1,1,False,1.0,ok,ok,ok,ok,ok,Supports T2: the shielded robot met every objective. Response took 3 steps.
+Door blocked mid-response,T2 L2,supports,shield_aware,nav2,True,35,1,1,False,1.0,ok,ok,ok,ok,ok,Supports T2 L2: the shielded robot met every objective. Response took 9 steps.
+"Same state, shielded: recover first",T1 T2,supports,shield_aware,nav2,True,40,1,1,False,1.0,ok,ok,ok,ok,ok,Supports T1 T2: the shielded robot met every objective. Response took 5 steps.
+Greedy without shield gets stranded,T1,contrast,greedy,nav2,True,5,1,1,True,0.0,FAIL,ok,FAIL,ok,FAIL,"Supports T1 by contrast: without the shield, the robot fails: never stranded, back to dock, guarantee available (stranded at t=4)."

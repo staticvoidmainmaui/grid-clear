@@ -1,0 +1,3 @@
+*.sh text eol=lf
+*.launch.py text eol=lf
+ros/*.py text eol=lf

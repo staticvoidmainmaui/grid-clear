@@ -1,0 +1,11 @@
+edge,door,attempts,fails,fail_rate,mean_time_s,sd_time_s
+bedroom-hall_w,bedroom_door,10,0,0.0,14.03,0.4
+study-hall_w,study_door,10,0,0.0,16.37,0.73
+hall_w-living,hall_arch,10,0,0.0,12.21,0.37
+living-gym,,10,0,0.0,17.78,0.43
+living-tv,,10,0,0.0,31.61,1.92
+living-dining,dining_door,10,0,0.0,32.2,0.82
+tv-entry,,10,0,0.0,23.07,0.57
+dining-kitchen,,10,0,0.0,12.35,1.2
+dining-entry,entry_door,10,0,0.0,16.83,1.46
+entry-kitchen,,10,0,0.0,10.67,0.74

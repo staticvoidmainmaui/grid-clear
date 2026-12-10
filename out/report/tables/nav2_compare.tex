@@ -1,0 +1,18 @@
+\begin{table}[t]
+\centering
+\footnotesize
+\caption{Demo scenarios run in graph mode and on TurtleBot3 + Nav2 with the same seed. A check mark means the run reproduced its expected outcome; $\dagger$ marks a monitor verdict that differs from graph mode.}
+\label{tab:nav2_compare}
+\begin{adjustbox}{max width=\columnwidth}
+\begin{tabular}{lccrrr}
+\toprule
+Scenario & Graph & Nav2 & Hops & Nav2 fails & Mean hop (s) \\
+\midrule
+Probability-1 response & \cmark & \cmark & 8 & 0 & 21.45 \\
+Door blocked mid-response & \cmark & \cmark & 13 & 0 & 22.43 \\
+Same state, shielded: recover first & \cmark & \cmark & 11 & 0 & 21.81 \\
+Greedy without shield gets stranded & \cmark & \cmark & 4 & 0 & 16.86 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}

@@ -65,10 +65,12 @@ def tex(s) -> str:
 def table(cols: str, header: list[str], rows: list[list], caption: str, label: str, wide: bool = False,
           size: str = r"\footnotesize") -> str:
     env = "table*" if wide else "table"
+    width = r"\textwidth" if wide else r"\columnwidth"     # adjustbox only shrinks a table that is too wide
     body = "\n".join(" & ".join(str(c) for c in r) + r" \\" for r in rows)
     return (f"\\begin{{{env}}}[t]\n\\centering\n{size}\n\\caption{{{caption}}}\n\\label{{{label}}}\n"
+            f"\\begin{{adjustbox}}{{max width={width}}}\n"
             f"\\begin{{tabular}}{{{cols}}}\n\\toprule\n{' & '.join(header)} \\\\\n\\midrule\n{body}\n"
-            f"\\bottomrule\n\\end{{tabular}}\n\\end{{{env}}}\n")
+            f"\\bottomrule\n\\end{{tabular}}\n\\end{{adjustbox}}\n\\end{{{env}}}\n")
 
 
 def macro_name(key: str) -> str:
@@ -228,12 +230,47 @@ def build_tables_and_numbers(P, scenario_results: list[dict]) -> tuple[dict, dic
         N.update(nScenarios=len(scenario_results), nReproduced=sum(r["reproduced"] for r in scenario_results))
 
     # nav2 (after #10)
+    tables["nav2_params"] = table(
+        "lll", ["Nav2 parameter", "Default", "Ours"],
+        [[r"AMCL initial pose", "unset", "dock $(-1.0, 0.5)$"],
+         [r"inflation radius", "0.55 m", "0.35 m"],
+         [r"cost scaling factor", "3.0", "4.0"],
+         [r"goal tolerance $xy$", "0.25 m", "0.25 m"],
+         [r"hop stall timeout", "--", r"20 s without 5 cm progress, 1 retry"]],
+        "Changes to the ROS~2 Humble Nav2 defaults (\\texttt{ros/nav2\\_params.yaml}).", "tab:nav2_params")
     cal = read_csv("nav2/calibration.csv")
     if cal:
+        cal_q = {}
+        pc = OUT / "nav2" / "params_calibrated.json"
+        if pc.exists():
+            cal_q = json.loads(pc.read_text()).get("edge_q", {})
+        rows = []
+        for r in cal:
+            q_model = P.q if r.get("door") else 0.0
+            rows.append([tex(r["edge"]), tex(r.get("door") or "--"), f"{int(r['attempts']) - int(r['fails'])}/{r['attempts']}",
+                         r["mean_time_s"], f"{q_model:.2f}", f"{cal_q.get(r['edge'], 0.0):.2f}"])
         tables["nav2_calibration"] = table(
-            "lrrrr", ["Edge", "Attempts", "Fails", "Fail rate", "Mean time (s)"],
-            [[tex(r["edge"]), r["attempts"], r["fails"], f"{float(r['fail_rate']):.2f}", r["mean_time_s"]] for r in cal],
-            "Nav2 calibration in Gazebo (doors open): single-hop success per edge.", "tab:nav2_calibration")
+            "llrrrr", ["Edge", "Door", "Success", "Time (s)", "$q$ model", "$q$ calibrated"], rows,
+            "Nav2 open-door calibration in Gazebo: single-hop success and mean hop time per edge, and the door "
+            "blocking probability assumed by the model vs.\\ after folding in the measured failure rate, "
+            "$q' = 1-(1-q)(1-f)$.", "tab:nav2_calibration")
+        att = sum(int(r["attempts"]) for r in cal)
+        fails = sum(int(r["fails"]) for r in cal)
+        N.update(navHops=att, navHopSuccess=f"{100 * (att - fails) / att:.0f}",
+                 navWorstEdge=f"{100 * min(1 - float(r['fail_rate']) for r in cal):.0f}",
+                 navMeanHop=f"{sum(float(r['mean_time_s']) for r in cal) / len(cal):.1f}")
+    cmp = read_csv("nav2/compare.csv")
+    if cmp:
+        tables["nav2_compare"] = table(
+            "lccrrr", ["Scenario", "Graph", "Nav2", "Hops", "Nav2 fails", "Mean hop (s)"],
+            [[tex(r["scenario"]), r"\cmark" if r["graph_reproduced"] == "True" else r"\xmark",
+              (r"\cmark" if r["nav2_reproduced"] == "True" else r"\xmark") +
+              ("" if r["verdicts_match"] == "True" else r"$^\dagger$"),
+              r["hops"], r["nav2_fail"], r["mean_hop_s"] or "--"] for r in cmp],
+            "Demo scenarios run in graph mode and on TurtleBot3 + Nav2 with the same seed. A check mark means the run "
+            "reproduced its expected outcome; $\\dagger$ marks a monitor verdict that differs from graph mode.",
+            "tab:nav2_compare")
+        N.update(navDemos=len(cmp), navDemosMatch=sum(r["verdicts_match"] == "True" for r in cmp))
     return tables, N
 
 

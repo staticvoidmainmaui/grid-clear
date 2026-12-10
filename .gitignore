@@ -5,3 +5,6 @@ __pycache__/
 .ipynb_checkpoints/
 
 out/report/overleaf.zip
+out/report/*.aux
+out/report/*.log
+out/report/*.out

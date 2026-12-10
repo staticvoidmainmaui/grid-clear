@@ -19,7 +19,7 @@ def resident_home(house: House) -> int:
 def solve(house: House, P: Params, risk_aware_lam: float = 1.0, risk_aware_mu: float = 0.05,
           with_policies: bool = True) -> dict:
     t0 = time.perf_counter()
-    house.set_door_q(P.q)
+    house.set_door_q(P.q, P.edge_q)
     pi = prior_mod.fall_prior(house)
     D = house.dist()
     maxd = max(max(d for d in row if d != float("inf")) for row in D) or 1
