@@ -82,6 +82,8 @@ table.chk td.got { color: var(--muted); text-align: right; }
 .objs span { white-space: nowrap; }
 .meaning { font-size: 12.5px; }
 .claimtxt small { color: var(--muted); }
-.verdict { font-weight: 700; } .verdict.ok { color: var(--ok); } .verdict.bad { color: var(--danger); }
+.verdict { font-weight: 700; }
+button.adv { border-style: dashed; }
+.wempty { margin: 2px 0 4px; padding: 3px 6px; border: 1px solid var(--danger); border-radius: 4px; color: var(--danger); font-size: 12px; font-weight: 600; } .verdict.ok { color: var(--ok); } .verdict.bad { color: var(--danger); }
 .scinfo pre { font-size: 11px; background: #f6f5f1; padding: 6px; border-radius: 6px; white-space: pre-wrap; }
 @media (max-width: 1000px) { .scgrid { grid-template-columns: 1fr; } }

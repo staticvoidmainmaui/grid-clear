@@ -39,7 +39,7 @@
       <label class="speed">Speed <input id="speed" type="range" min="1" max="20" value="4"></label>
       <span class="sep"></span>
       <select id="fallRoom"></select><button id="fall" class="danger">⚡ Trigger fall</button>
-      <select id="door"></select><button id="block">Block door 10 steps</button>
+      <select id="door"></select><button id="block" class="adv" title="A door held shut on purpose is an adversary: outside the model (L4). The guarantee assumes doors block at random.">Force block 10 steps (adversarial, outside model)</button>
       <label class="chk"><input type="checkbox" id="autoFalls" checked> random falls (p_u)</label>
       <label class="chk"><input type="checkbox" id="autoReq" checked> fetch requests (p_r)</label>
     </div>
@@ -103,6 +103,7 @@ expect M1 ok; M2 bad; stranded no; answered&gt;=1;
       <div class="row"><span>Mode</span><b id="mode">patrol</b></div>
       <div class="row"><span>Robot</span><b id="robot">-</b></div>
       <div class="battery"><div id="batt"></div><span id="battTxt"></span></div>
+      <div id="wEmpty" class="wempty" hidden>W empty: MaxSat fallback, no probability-1 guarantee</div>
       <div class="row"><span>Request</span><b id="req">none</b></div>
       <div class="row"><span>Inside W</span><b id="inW">-</b></div>
       <div class="row"><span id="msLabel">Response guarantee</span><b id="maxsat">-</b></div>

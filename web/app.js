@@ -66,7 +66,9 @@
     $("speed").oninput = () => { if (timer) { togglePlay(); togglePlay(); } };
     $("fall").onclick = () => { const r = $("fallRoom").value; triggerFall(r === "pi" ? null : +r, true); render(); };
     $("block").onclick = () => { const d = +$("door").value; if (!isNaN(d)) { S.blocked[d] = 10;
-      log(`door ${H.edges[d].door} blocked for 10 steps`); render(); } };
+      log(`door ${H.edges[d].door} force-blocked for 10 steps`);
+      log("⚠ forced block is adversarial and outside the model (L4): the probability-1 guarantee assumes doors block at random", "fall");
+      render(); } };
     window.addEventListener("resize", () => { resize(); draw(); });
     loadHouse(0);
   }
@@ -173,7 +175,7 @@
       const due = e.t === "recovery" ? (S.recovering && S.mode === "patrol") : S.t >= e.t;
       if (!due) continue;
       if (e.kind === "fall") { if (S.mode === "response") continue; e.done = true; triggerFall(e.room, true); }
-      if (e.kind === "block") { e.done = true; S.blocked[e.edge] = e.dur; log(`door ${H.edges[e.edge].door} blocked for ${e.dur} steps (scripted)`); }
+      if (e.kind === "block") { e.done = true; S.blocked[e.edge] = e.dur; log(`door ${H.edges[e.edge].door} force-blocked for ${e.dur} steps (scripted; adversarial, outside the model: L4)`); }
     }
   }
   function trackGuarantee() {
@@ -327,6 +329,7 @@
     $("batt").style.width = `${100 * S.b / p.B}%`;
     $("batt").style.background = S.b / p.B > 0.4 ? "#1a7f37" : S.b / p.B > 0.2 ? "#bf8700" : "#d1242f";
     $("battTxt").textContent = `battery ${S.b} / ${p.B}`;
+    $("wEmpty").hidden = C.Wsize > 0;
     $("req").textContent = S.rho ? `fetch → ${nm(H.fetch_targets[S.rho - 1])}` : "none";
     const w = inW(S.v, Math.max(0, S.b), S.rho);
     $("inW").innerHTML = w ? dot("ok") + "yes, shield active" : dot("bad") + "no";

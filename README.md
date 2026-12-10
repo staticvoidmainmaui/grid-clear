@@ -58,6 +58,7 @@ Flags: `--B 10 --kappa 2 --q 0.2 --blocked-cost 0 --p-u 0.02 --p-r 0.15`
 
 ## Honest caveats
 - The fall prior uses HomeClear's toe-contact table (see below). Hazard heights for `toy`, `clutter`, `chair_narrowing`, `wet_floor` and the room-floor base risk are **our assumptions** and are labeled as such in `out/prior_hazards.csv`.
+- Forced blocks (known limit, #6): the guarantee assumes doors block at random. A door held shut on purpose is outside the model. In the viewer this is the **Force block (adversarial, outside model)** button; with a free blocked try the robot just waits and is delayed (0 strandings, `tests/test_forced_block.py`), with a costly blocked try (W empty) it can strand (preset "Forced block, blocked try costs battery").
 - Recovery gap (known limit): right after a response the robot can be outside W while recharging. A second fall in that window has no probability-1 guarantee and can strand the robot (1 of 200 shield_blind runs with the HomeClear prior).
 - "Held-out" means the pipeline and parameters are tested on unseen houses. W and the policy are **re-solved per house** (model-based); nothing is learned.
 - ProcTHOR has no rugs, so its houses have no rug-edge hazards.
