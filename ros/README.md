@@ -1,12 +1,56 @@
-# TurtleBot3 / Nav2 (stretch, not run yet)
+# TurtleBot3 + Nav2 backend (Sprint 2, #10)
 
-There is no SLAM step: the AWS Small House ships a ready map.
-- Repo: https://github.com/aws-robotics/aws-robomaker-small-house-world (archived; branch `ros2`). LICENSE is MIT-0, but `package.xml` says Apache-2.0.
-- Map: `maps/turtlebot3_waffle_pi/map.yaml` (copied to `assets/aws_small_house/`), 0.05 m/px, origin (-12.5, -12.5).
-- Gazebo Classic world: `worlds/small_house.world`. The target is Humble + Gazebo 11. The repo README says Dashing, so Jazzy needs porting. You spawn the TurtleBot3 yourself.
+The **same** policy, shield and M1–M4 monitors run unchanged on TurtleBot3 + Nav2 in the AWS Small House (Gazebo).
+This is a proof of concept, not a statistics source: every table and figure in the report comes from the graph sim.
 
-Plan:
-1. `ros2 launch aws_robomaker_small_house_world small_house.launch.py`, then spawn a `turtlebot3_waffle_pi`.
-2. `ros2 launch nav2_bringup bringup_launch.py map:=.../map.yaml`
-3. Graph nodes become Nav2 goals. The coordinates in `gridclear/houses/aws_small_house.py` are already in the map frame, so the policy table maps each node action to a `NavigateToPose` goal.
-4. Measure door-blocking and edge-traversal outcomes over repeated runs to recalibrate q_e and the move costs.
+## Setup (once, Ubuntu 22.04 in WSL2)
+
+```
+wsl --install -d Ubuntu-22.04                     # Windows terminal, then create the Linux user
+bash ros/setup_wsl.sh --tex                       # inside Ubuntu-22.04, from the repo (/mnt/c/.../grid-clear)
+```
+
+It installs ROS 2 Humble, Nav2, TurtleBot3, Gazebo Classic 11 and `aws-robomaker-small-house-world` (ros2 branch,
+built in `~/gc_ws`). `--tex` adds LaTeX + IEEEtran to compile `out/report/main.tex`. Optional:
+`C:\Users\<you>\.wslconfig` with `[wsl2]` / `memory=10GB`, then `wsl --shutdown`.
+
+## Run
+
+```
+# terminal 1 (Ubuntu-22.04): simulator + Nav2 on our map
+ros2 launch ros/launch/gridclear_sim.launch.py            # headless:=true for no Gazebo window
+
+# terminal 2 (Ubuntu-22.04, repo folder)
+python3 run.py calibrate --hops 10                        # open-door check per edge -> out/nav2/calibration.csv
+python3 run.py nav2 --scenario 1 --record                 # one preset, clip in out/nav2/clips/
+python3 run.py nav2 --demo-all --record                   # presets 1, 2, 4, 3 in a row
+```
+
+`out/nav2/compare.csv` puts graph and Nav2 verdicts side by side for the same seed.
+After `calibrate`, `python run.py export` adds the viewer preset "q calibrated in Nav2".
+
+## Design (why Nav2 matches the graph model)
+
+- **One hop per goal.** Nav2 only ever receives the adjacent node's waypoint (`ros/waypoints.yaml`, map frame,
+  clearance checked), never a far room, so it cannot reroute through rooms the MDP did not plan for.
+- **Door blocking uses the graph's rule.** Gazebo doors stay open. The same `q_e` draw from the same RNG decides
+  "blocked" *before* a goal is sent: blocked means no goal, robot stays. A real Nav2 failure is also treated as blocked
+  (logged as `nav2_fail`) and the robot is driven back onto the node it left.
+- **Timing cannot break a guarantee.** Battery stays logical (one unit per hop), monitors count logical steps, and a
+  hop is aborted only after 20 s without 5 cm of progress (Nav2 recoveries run first), then retried once.
+- **Calibration.** `calibrate` drives every edge `--hops` times with doors open. Calibrated
+  `q_e = 1 - (1 - q_model)(1 - fail_rate)` (random blocking and navigation failure are independent); loading that preset
+  re-solves W and the policies, so routes may change, but move execution does not.
+
+Code: `gridclear/backend_nav2.py` (Nav2 only, imported lazily), `gridclear/waypoints.py`, `gridclear/scenarios.py`
+(shared runner, pluggable mover), `ros/launch/gridclear_sim.launch.py`, `ros/nav2_params.yaml`,
+`ros/overhead_camera.sdf`, `ros/record_overhead.py`.
+
+## Door fallback (only if needed)
+
+If `nav2_fail` stays above 10% on an edge after tuning, add a keepout mask or move that doorway's waypoints, then re-run
+`calibrate`.
+
+## Future work
+
+Automatic node placement for new houses (map → room segmentation → nodes + door edges → re-solve).

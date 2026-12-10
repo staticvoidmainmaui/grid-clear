@@ -105,10 +105,14 @@ class House:
                 return i
         return min(range(self.n), key=lambda i: (self.nodes[i].x - x) ** 2 + (self.nodes[i].y - y) ** 2)
 
-    def set_door_q(self, q: float) -> None:
+    def set_door_q(self, q: float, edge_q: dict | None = None) -> None:
+        """Every door blocks with probability q; edge_q {"u-v": q} overrides single edges (any edge)."""
         for e in self.edges:
             if e.door:
                 e.q = q
+            key = f"{self.nodes[e.u].name}-{self.nodes[e.v].name}"
+            if edge_q and key in edge_q:
+                e.q = float(edge_q[key])
 
     def to_dict(self) -> dict:
         return {

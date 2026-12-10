@@ -9,6 +9,9 @@
   python run.py export           web/data.js for the viewer (then open web/index.html)
   python run.py scenarios        run the viewer's scenario bundle headless -> out/scenarios.csv (thesis verdicts)
   python run.py report [--zip]   IEEE report kit -> out/report/ (figures, LaTeX tables, numbers.tex, main.tex)
+  python run.py waypoints        house nodes -> ros/waypoints.yaml for Nav2 (+ clearance check)
+  python run.py nav2 --scenario 1 [--record] | --demo-all   run presets on TurtleBot3 + Nav2 (Ubuntu 22.04 / ROS 2 Humble)
+  python run.py calibrate [--hops 10]   open-door Nav2 check per edge -> out/nav2/calibration.csv + params_calibrated.json
   python run.py fetch-procthor   re-download ProcTHOR test.jsonl.gz and re-cache the sample
   python run.py all              figures + sim + heldout + export
 
@@ -129,6 +132,87 @@ def cmd_export(P):
     print("wrote", export(), "-> open web/index.html")
 
 
+def cmd_waypoints(P):
+    from gridclear import waypoints
+    for r in waypoints.check():
+        print(f"  {r['node']:8s} ({r['x']:5.1f}, {r['y']:5.1f})  clearance {r['clearance_m']:.2f} m  {'ok' if r['ok'] else 'TOO TIGHT'}")
+    print("wrote", waypoints.export())
+
+
+def cmd_nav2(P, scenario=None, demo_all=False, record=False):
+    import json
+    import subprocess
+    from gridclear import scenarios as scn
+    from gridclear.backend_nav2 import Nav2Mover, shutdown
+    out = OUT / "nav2"
+    (out / "clips").mkdir(parents=True, exist_ok=True)
+    picks = [str(n) for n in scn.NAV2_DEMOS] if demo_all else [scenario or "1"]
+    rows, compare = [], []
+    try:
+        for pick in picks:
+            text = scn.find(pick)
+            sc, _ = scn.parse(text)
+            if sc["house"] != 0:
+                raise SystemExit(f"{sc['title']}: Nav2 runs only on the AWS Small House (house 0)")
+            slug = "".join(c if c.isalnum() else "_" for c in sc["title"].lower()).strip("_")
+            rec = None
+            if record:
+                rec = subprocess.Popen([sys.executable, str(ROOT / "ros" / "record_overhead.py"),
+                                        str(out / "clips" / f"{slug}.mp4")])
+            try:
+                r = scn.run(text, Nav2Mover)
+            finally:
+                if rec:
+                    rec.terminate()
+                    rec.wait(timeout=30)
+            g = scn.run(text)
+            hops = r.pop("hops", [])
+            write_csv(out / f"hops_{slug}.csv", hops or [dict(frm="", to="", door="", outcome="", seconds=0)])
+            rows.append(scn.rows_for_csv([r])[0])
+            moved = [h["seconds"] for h in hops if h["outcome"] == "moved"]
+            compare.append(dict(
+                scenario=sc["title"], graph_reproduced=g["reproduced"], nav2_reproduced=r["reproduced"],
+                graph_monitors=json.dumps(g["monitors"]), nav2_monitors=json.dumps(r["monitors"]),
+                verdicts_match=g["monitors"] == r["monitors"] and g["reproduced"] == r["reproduced"],
+                hops=len(hops), nav2_fail=sum(h["outcome"] == "nav2_fail" for h in hops),
+                blocked_model=sum(h["outcome"] == "blocked_model" for h in hops),
+                mean_hop_s=round(sum(moved) / len(moved), 2) if moved else None, steps=r["steps"]))
+            print(f"  {sc['title']}: nav2 {'reproduced' if r['reproduced'] else 'NOT reproduced'}, "
+                  f"monitors {r['monitors']}, graph match {compare[-1]['verdicts_match']}, "
+                  f"{compare[-1]['nav2_fail']} nav2 failures in {len(hops)} hops")
+    finally:
+        shutdown()
+    write_csv(out / "scenarios_nav2.csv", rows)
+    write_csv(out / "compare.csv", compare)
+    print("wrote", out / "scenarios_nav2.csv", "and", out / "compare.csv")
+
+
+def cmd_calibrate(P, hops=10):
+    import json
+    from gridclear.backend_nav2 import calibrate, shutdown
+    from gridclear.houses import aws_small_house as aws
+    house = aws.build(P.q)
+    try:
+        rows = calibrate(house, hops)
+    finally:
+        shutdown()
+    out = OUT / "nav2"
+    write_csv(out / "calibration.csv", rows)
+    # calibrated q_e: the model's random door blocking and Nav2's measured failures are independent
+    edge_q = {}
+    for r, e in zip(rows, house.edges):
+        q_model = P.q if e.door else 0.0
+        q = 1 - (1 - q_model) * (1 - r["fail_rate"])
+        if q > 0:
+            edge_q[r["edge"]] = round(q, 4)
+    (out / "params_calibrated.json").write_text(json.dumps({"edge_q": edge_q, "hops_per_edge": hops}, indent=2))
+    for r in rows:
+        print(f"  {r['edge']:16s} {r['fails']}/{r['attempts']} failed  mean {r['mean_time_s']} s")
+    ok = all(r["fail_rate"] <= 0.05 for r in rows)
+    print(f"open-door check: {'every edge >= 95% success' if ok else 'SOME EDGES BELOW 95% (see door fallback in ros/README.md)'}")
+    print("wrote", out / "calibration.csv", "and", out / "params_calibrated.json", "(re-run export for the viewer preset)")
+
+
 def cmd_fetch_procthor(P):
     from gridclear.houses import procthor
     with tempfile.TemporaryDirectory() as d:
@@ -140,7 +224,7 @@ def cmd_fetch_procthor(P):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["solve", "prior", "figures", "sim", "tails", "heldout", "export", "scenarios", "report", "fetch-procthor", "all"])
+    ap.add_argument("cmd", choices=["solve", "prior", "figures", "sim", "tails", "heldout", "export", "scenarios", "report", "waypoints", "nav2", "calibrate", "fetch-procthor", "all"])
     ap.add_argument("--B", type=int, default=10)
     ap.add_argument("--kappa", type=int, default=2)
     ap.add_argument("--q", type=float, default=0.2)
@@ -148,11 +232,17 @@ def main():
     ap.add_argument("--p-u", type=float, default=0.02)
     ap.add_argument("--p-r", type=float, default=0.15)
     ap.add_argument("--zip", action="store_true", help="report: also write out/report/overleaf.zip")
+    ap.add_argument("--scenario", help="nav2: preset number (1-based) or part of its title")
+    ap.add_argument("--demo-all", action="store_true", help="nav2: run the thesis demo presets 1, 2, 4, 3")
+    ap.add_argument("--record", action="store_true", help="nav2: save an overhead clip to out/nav2/clips/")
+    ap.add_argument("--hops", type=int, default=10, help="calibrate: single-hop goals per edge")
     a = ap.parse_args()
     P = Params(B=a.B, kappa=a.kappa, q=a.q, blocked_cost=a.blocked_cost, p_u=a.p_u, p_r=a.p_r)
     cmds = {"solve": [cmd_solve], "prior": [cmd_prior], "figures": [cmd_figures], "sim": [cmd_sim], "tails": [cmd_tails], "heldout": [cmd_heldout],
             "export": [cmd_export], "scenarios": [cmd_scenarios],
             "report": [lambda P: cmd_report(P, a.zip)], "fetch-procthor": [cmd_fetch_procthor],
+            "waypoints": [cmd_waypoints], "nav2": [lambda P: cmd_nav2(P, a.scenario, a.demo_all, a.record)],
+            "calibrate": [lambda P: cmd_calibrate(P, a.hops)],
             "all": [cmd_solve, cmd_prior, cmd_figures, cmd_sim, cmd_tails, cmd_heldout, cmd_export, cmd_scenarios,
                     lambda P: cmd_report(P, True)]}
     for f in cmds[a.cmd]:
