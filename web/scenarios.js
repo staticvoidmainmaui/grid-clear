@@ -117,4 +117,17 @@ seed 8
 steps 300
 expect M1 ok; M2 ok; M4 ok; stranded no
 note 300 steps with random falls (p_u), fetch requests (p_r) and door blocking. Change "policy" to greedy and run again to compare.`,
+
+`title Unlikely-room fall (fat tail)
+slide Sprint 3: risk-aware vs risk-blind, the tail
+house 0
+config 0
+policy shield_aware
+start living 10
+random off
+seed 9
+at 20 fall entry
+steps 40
+expect M1 ok; M2 ok; stranded no; answered>=1
+note The entry has the lowest fall prior, so the risk-aware robot waits far from it (near the bedroom and gym). A fall there is still answered with probability 1, just slower: this is the tail of Fig D. Change "policy" to shield_blind and run again to compare the response time.`,
 ];

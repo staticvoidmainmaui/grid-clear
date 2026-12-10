@@ -8,6 +8,7 @@ Four policies:
 """
 from __future__ import annotations
 
+import math
 import random
 import statistics as st
 
@@ -31,16 +32,18 @@ def _toward(house, v, goal):
     return path[1] if len(path) > 1 else v
 
 
-def run_episode(S: dict, policy: str, steps: int = 300, rng=None, start=None, trace=False):
+def run_episode(S: dict, policy: str, steps: int = 300, rng=None, start=None, trace=False, true_prior=None):
+    """One episode. true_prior: distribution falls are actually drawn from (default: the planner's prior)."""
     rng = rng or random.Random()
     house, P = S["house"], S["params"]
     patrol, W = S["patrol_mdp"], S["W"]
-    pi, dock = S["prior"], house.dock
+    pi, dock = (true_prior or S["prior"]), house.dock
     s = start or (dock, P.B, 0)
     mode, j, rs = "patrol", None, None
     mon = Monitors()
     m = dict(fetches=0, risk_avoided=0.0, falls=0, responses=[], stranded=False, outside_W_steps=0,
-             falls_in_recovery=0)
+             falls_in_recovery=0, stranded_in_recovery=False)
+    resp_from_recovery = False    # the open response started while recharging outside W (recovery gap)
     t_fall = None
     recovering = False            # after a response: recharge at the dock until back inside W
     log = []
@@ -80,6 +83,7 @@ def run_episode(S: dict, policy: str, steps: int = 300, rng=None, start=None, tr
                 fall, mode, t_fall = j, "response", t
                 m["falls"] += 1
                 m["falls_in_recovery"] += recovering
+                resp_from_recovery = recovering
                 rs = S["responses"][j].mdp.start_state(s[0], s[1])
                 if rs[2] == 1:
                     m["responses"].append(0)
@@ -110,6 +114,7 @@ def run_episode(S: dict, policy: str, steps: int = 300, rng=None, start=None, tr
         t += 1
         if cur_b <= 0 and cur_v != dock:
             m["stranded"] = True
+            m["stranded_in_recovery"] = mode == "response" and resp_from_recovery
             break
     m["monitors"] = mon.finish()
     if trace:
@@ -117,24 +122,40 @@ def run_episode(S: dict, policy: str, steps: int = 300, rng=None, start=None, tr
     return m
 
 
-def evaluate(S: dict, episodes: int = 200, steps: int = 300, seed: int = 0) -> list[dict]:
+def resp_stats(resp: list[int]) -> dict:
+    """Response-time distribution summary: mean, SD, 95% CI half-width (normal approx.), p50, p95, max."""
+    if not resp:
+        return dict(resp_mean=None, resp_sd=None, resp_ci95=None, resp_p50=None, resp_p95=None, resp_max=None)
+    xs = sorted(resp)
+    pct = lambda q: xs[min(len(xs) - 1, math.ceil(q * len(xs)) - 1)]   # nearest-rank percentile
+    sd = st.stdev(xs) if len(xs) > 1 else 0.0
+    return dict(resp_mean=round(st.mean(xs), 2), resp_sd=round(sd, 2),
+                resp_ci95=round(1.96 * sd / math.sqrt(len(xs)), 2),
+                resp_p50=pct(0.50), resp_p95=pct(0.95), resp_max=xs[-1])
+
+
+def evaluate(S: dict, episodes: int = 200, steps: int = 300, seed: int = 0, policies=POLICIES,
+             true_prior=None, keep_lists: bool = False) -> list[dict]:
     rows = []
-    for policy in POLICIES:
+    for policy in policies:
         rng = random.Random(seed)
-        eps = [run_episode(S, policy, steps, rng) for _ in range(episodes)]
+        eps = [run_episode(S, policy, steps, rng, true_prior=true_prior) for _ in range(episodes)]
         resp = [x for e in eps for x in e["responses"]]
         falls = sum(e["falls"] for e in eps)
+        rs = resp_stats(resp)
         rows.append(dict(
             policy=policy,
             stranded_episodes=sum(e["stranded"] for e in eps),
+            stranded_in_recovery=sum(e["stranded_in_recovery"] for e in eps),
             monitor_violations=sum(not all(e["monitors"].values()) for e in eps),
             falls=falls,
             unanswered_falls=falls - len(resp),
-            resp_mean=round(st.mean(resp), 2) if resp else None,
-            resp_max=max(resp) if resp else None,
+            **rs,
             fetches=sum(e["fetches"] for e in eps),
             risk_avoided=round(sum(e["risk_avoided"] for e in eps), 3),
             outside_W_steps=sum(e["outside_W_steps"] for e in eps),
             falls_in_recovery=sum(e["falls_in_recovery"] for e in eps),
         ))
+        if keep_lists:
+            rows[-1]["responses"] = resp
     return rows
