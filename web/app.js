@@ -329,7 +329,7 @@
     $("battTxt").textContent = `battery ${S.b} / ${p.B}`;
     $("req").textContent = S.rho ? `fetch → ${nm(H.fetch_targets[S.rho - 1])}` : "none";
     const w = inW(S.v, Math.max(0, S.b), S.rho);
-    $("inW").innerHTML = w ? '<span class="ok">✅ yes, shield active</span>' : '<span class="bad">❌ no</span>';
+    $("inW").innerHTML = w ? dot("ok") + "yes, shield active" : dot("bad") + "no";
     // MaxSat / guarantee
     if (S.mode === "response" && C.resp[S.j]) {
       const R = C.resp[S.j]; const inR = R.inR[S.v][S.b][S.ph]; const ms = R.maxsat[S.v][S.b][S.ph];
@@ -347,7 +347,7 @@
     }
     // monitors
     const fin = { M1: S.mon.M1, M2: S.pendFall !== null ? "pend" : S.mon.M2, M3: S.pendDock ? "pend" : S.mon.M3, M4: S.mon.M4 };
-    const icon = (s) => s === "ok" ? '<span class="ok">✅</span>' : s === "pend" ? '<span class="pend">⏳</span>' : '<span class="bad">❌</span>';
+    const icon = (s) => dot(s === "ok" ? "ok" : s === "pend" ? "run" : "bad", s);
     $("monitors").innerHTML = Object.entries(DATA.specs).map(([k, f]) => `<tr><td>${k}</td><td><code>${f}</code></td><td>${icon(fin[k])}</td></tr>`).join("");
     // stats
     const r = S.responses;
@@ -444,20 +444,26 @@
     if (timer) togglePlay();
     const res = checks(SC);
     const pass = res.length > 0 && res.every((r) => r.ok);
-    $("scResult").innerHTML = `<b class="${pass ? "ok" : "bad"}">${pass ? "PASS" : "FAIL"}</b> after ${S.t} steps` +
-      "<ul>" + res.map((r) => `<li>${r.ok ? "✅" : "❌"} <code>${r.x}</code> (got ${r.got})</li>`).join("") + "</ul>";
+    $("scResult").innerHTML = `${dot(pass ? "ok" : "bad")}<span class="verdict ${pass ? "ok" : "bad"}">${pass ? "PASS" : "FAIL"}</span> after ${S.t} steps` +
+      checkTable(res.map((r) => [r.ok, `<code>${r.x}</code>`, `got ${r.got}`]));
     log(`scenario finished: ${pass ? "PASS" : "FAIL"}`, pass ? "good" : "fall");
     window.__lastScenario = { title: SC.title, pass, res };
     SC = null;
   }
 
+  function dot(state, title) { return `<i class="sdot ${state}"${title ? ` title="${title}"` : ""}></i>`; }
+  function checkTable(rows) {   // rows: [ok, label html, detail]
+    return `<table class="chk">${rows.map(([ok, x, got]) => `<tr><td>${dot(ok ? "ok" : "bad")}</td><td>${x}</td><td class="got">${got || ""}</td></tr>`).join("")}</table>`;
+  }
+
   function showScenario(sc, errs) {
-    $("scTitle").textContent = sc.title + (sc.slide ? `  ·  slide: ${sc.slide}` : "");
-    $("scNote").textContent = sc.note || "";
-    $("scExpect").innerHTML = sc.expect.length ? "Expected: " + sc.expect.map((x) => `<code>${x}</code>`).join(" ") : "";
+    $("scTitle").textContent = sc.title;
+    $("scSlide").textContent = sc.slide || "-";
+    $("scNote").textContent = sc.note || "-";
+    $("scExpect").innerHTML = sc.expect.length ? sc.expect.map((x) => `<code>${x}</code>`).join(" ") : "-";
     $("scResult").innerHTML = errs.length
-      ? `<b class="bad">Cannot load:</b><ul>${errs.map((e) => `<li>${e}</li>`).join("")}</ul>`
-      : '<span class="pend">loaded: press Run scenario (or Step)</span>';
+      ? `${dot("bad")}<span class="verdict bad">Cannot load</span>` + checkTable(errs.map((e) => [false, e, ""]))
+      : `${dot("idle")}loaded: press Run scenario (or Step)`;
   }
 
   function runAll() {
@@ -471,8 +477,10 @@
       rows.push([sc.title, L.pass, L.res.filter((r) => !r.ok).map((r) => `${r.x} (got ${r.got})`).join(", ")]);
     }
     render();
-    $("scResult").innerHTML = `<b>All presets: ${rows.filter((r) => r[1]).length}/${rows.length} pass</b><ul>` +
-      rows.map(([t, p, why]) => `<li>${p ? "✅" : "❌"} ${t}${why ? ` <small>${why}</small>` : ""}</li>`).join("") + "</ul>";
+    const nPass = rows.filter((r) => r[1]).length;
+    $("scResult").innerHTML = `${dot(nPass === rows.length ? "ok" : "bad")}<span class="verdict ${nPass === rows.length ? "ok" : "bad"}">All presets: ${nPass}/${rows.length} pass</span>` +
+      checkTable(rows.map(([t, p, why]) => [p, t, why]));
+    $("scTitle").textContent = "Run all presets"; $("scSlide").textContent = "-"; $("scNote").textContent = "Every preset in web/scenarios.js, run in order with its own seed."; $("scExpect").textContent = "-";
     window.__allResults = rows;
     return rows;
   }
@@ -482,8 +490,8 @@
     $("scPreset").onchange = () => { $("scText").value = PRESETS[+$("scPreset").value]; loadScenario($("scText").value); };
     $("scText").value = PRESETS[0] || "";
     $("scLoad").onclick = () => loadScenario($("scText").value);
-    $("scRun").onclick = () => { if (loadScenario($("scText").value)) togglePlay(); };
-    $("scClear").onclick = () => { SC = null; $("scResult").innerHTML = ""; reset(); };
+    $("scRun").onclick = () => { if (loadScenario($("scText").value)) { $("scResult").innerHTML = `${dot("run")}running…`; togglePlay(); } };
+    $("scClear").onclick = () => { SC = null; $("scResult").innerHTML = `${dot("idle")}free play`; reset(); };
     $("scAll").onclick = runAll;
     window.__runAll = runAll;
   }

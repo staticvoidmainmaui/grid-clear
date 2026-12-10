@@ -64,10 +64,13 @@
       <div class="scgrid">
         <textarea id="scText" spellcheck="false"></textarea>
         <div class="scinfo">
-          <div id="scTitle" class="sctitle"></div>
-          <p id="scNote"></p>
-          <p id="scExpect"></p>
-          <div id="scResult"></div>
+          <div class="tgrid">
+            <div class="tl">Scenario</div><div id="scTitle" class="sctitle"></div>
+            <div class="tl">Slide</div><div id="scSlide"></div>
+            <div class="tl">What happens</div><div id="scNote"></div>
+            <div class="tl">Expected</div><div id="scExpect"></div>
+            <div class="tl">Result</div><div id="scResult"></div>
+          </div>
           <details><summary>Scenario syntax</summary><pre>title &lt;text&gt;   slide &lt;text&gt;   note &lt;text&gt;
 house &lt;index&gt;  config &lt;index&gt;   (dropdown order, from 0)
 policy shield_aware | shield_blind | dock_wait | greedy
