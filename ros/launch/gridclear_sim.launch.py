@@ -42,11 +42,11 @@ def generate_launch_description():
                                  launch_arguments={"use_sim_time": "true"}.items()),
         Node(package="gazebo_ros", executable="spawn_entity.py", output="screen",
              arguments=["-entity", "waffle_pi", "-file", os.path.join(tb3, "models", "turtlebot3_waffle_pi", "model.sdf"),
-                        "-x", str(DOCK_X), "-y", str(DOCK_Y), "-z", "0.01"]),
+                        "-x", str(DOCK_X), "-y", str(DOCK_Y), "-z", "0.01", "-timeout", "120"]),
         Node(package="gazebo_ros", executable="spawn_entity.py", output="screen", condition=IfCondition(camera),
-             arguments=["-entity", "overhead_cam", "-file", os.path.join(REPO, "ros", "overhead_camera.sdf")]),
+             arguments=["-entity", "overhead_cam", "-file", os.path.join(REPO, "ros", "overhead_camera.sdf"), "-timeout", "120"]),
         # Nav2 after Gazebo and the robot are up
-        TimerAction(period=8.0, actions=[IncludeLaunchDescription(
+        TimerAction(period=15.0, actions=[IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(nav2, "launch", "bringup_launch.py")),
             launch_arguments={"map": os.path.join(REPO, "assets", "aws_small_house", "map.yaml"),
                               "params_file": os.path.join(REPO, "ros", "nav2_params.yaml"),

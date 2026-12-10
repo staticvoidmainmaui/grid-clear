@@ -11,7 +11,7 @@
   python run.py report [--zip]   IEEE report kit -> out/report/ (figures, LaTeX tables, numbers.tex, main.tex)
   python run.py waypoints        house nodes -> ros/waypoints.yaml for Nav2 (+ clearance check)
   python run.py nav2 --scenario 1 [--record] | --demo-all   run presets on TurtleBot3 + Nav2 (Ubuntu 22.04 / ROS 2 Humble)
-  python run.py calibrate [--hops 10]   open-door Nav2 check per edge -> out/nav2/calibration.csv + params_calibrated.json
+  python run.py calibrate [--hops 10] [--edges a-b,c-d]  open-door Nav2 check per edge -> out/nav2/calibration.csv + params_calibrated.json
   python run.py fetch-procthor   re-download ProcTHOR test.jsonl.gz and re-cache the sample
   python run.py all              figures + sim + heldout + export
 
@@ -139,6 +139,19 @@ def cmd_waypoints(P):
     print("wrote", waypoints.export())
 
 
+def _h264(path):
+    """Re-encode a recorder clip (mp4v) to H.264 so browsers, slides and Overleaf previews play it."""
+    import shutil
+    import subprocess
+    if not path.exists() or shutil.which("ffmpeg") is None:
+        return
+    tmp = path.with_suffix(".h264.mp4")
+    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(path), "-c:v", "libx264",
+                        "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(tmp)])
+    if r.returncode == 0:
+        tmp.replace(path)
+
+
 def cmd_nav2(P, scenario=None, demo_all=False, record=False):
     import json
     import subprocess
@@ -165,6 +178,7 @@ def cmd_nav2(P, scenario=None, demo_all=False, record=False):
                 if rec:
                     rec.terminate()
                     rec.wait(timeout=30)
+                    _h264(out / "clips" / f"{slug}.mp4")
             g = scn.run(text)
             hops = r.pop("hops", [])
             write_csv(out / f"hops_{slug}.csv", hops or [dict(frm="", to="", door="", outcome="", seconds=0)])
@@ -187,16 +201,23 @@ def cmd_nav2(P, scenario=None, demo_all=False, record=False):
     print("wrote", out / "scenarios_nav2.csv", "and", out / "compare.csv")
 
 
-def cmd_calibrate(P, hops=10):
+def cmd_calibrate(P, hops=10, edges=None):
     import json
     from gridclear.backend_nav2 import calibrate, shutdown
     from gridclear.houses import aws_small_house as aws
     house = aws.build(P.q)
     try:
-        rows = calibrate(house, hops)
+        rows = calibrate(house, hops, set(edges.split(",")) if edges else None)
     finally:
         shutdown()
     out = OUT / "nav2"
+    if edges and (out / "calibration.csv").exists():          # re-run of some edges: merge into the full table
+        with (out / "calibration.csv").open(newline="", encoding="utf-8") as f:
+            old = {r["edge"]: r for r in csv.DictReader(f)}
+        old.update({r["edge"]: r for r in rows})
+        rows = [old[f"{house.nodes[e.u].name}-{house.nodes[e.v].name}"] for e in house.edges]
+        for r in rows:
+            r["fail_rate"] = float(r["fail_rate"])
     write_csv(out / "calibration.csv", rows)
     # calibrated q_e: the model's random door blocking and Nav2's measured failures are independent
     edge_q = {}
@@ -236,13 +257,14 @@ def main():
     ap.add_argument("--demo-all", action="store_true", help="nav2: run the thesis demo presets 1, 2, 4, 3")
     ap.add_argument("--record", action="store_true", help="nav2: save an overhead clip to out/nav2/clips/")
     ap.add_argument("--hops", type=int, default=10, help="calibrate: single-hop goals per edge")
+    ap.add_argument("--edges", default=None, help="calibrate: only these edges, comma-separated (e.g. living-tv), merged into the CSV")
     a = ap.parse_args()
     P = Params(B=a.B, kappa=a.kappa, q=a.q, blocked_cost=a.blocked_cost, p_u=a.p_u, p_r=a.p_r)
     cmds = {"solve": [cmd_solve], "prior": [cmd_prior], "figures": [cmd_figures], "sim": [cmd_sim], "tails": [cmd_tails], "heldout": [cmd_heldout],
             "export": [cmd_export], "scenarios": [cmd_scenarios],
             "report": [lambda P: cmd_report(P, a.zip)], "fetch-procthor": [cmd_fetch_procthor],
             "waypoints": [cmd_waypoints], "nav2": [lambda P: cmd_nav2(P, a.scenario, a.demo_all, a.record)],
-            "calibrate": [lambda P: cmd_calibrate(P, a.hops)],
+            "calibrate": [lambda P: cmd_calibrate(P, a.hops, a.edges)],
             "all": [cmd_solve, cmd_prior, cmd_figures, cmd_sim, cmd_tails, cmd_heldout, cmd_export, cmd_scenarios,
                     lambda P: cmd_report(P, True)]}
     for f in cmds[a.cmd]:

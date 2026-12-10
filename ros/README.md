@@ -17,7 +17,10 @@ built in `~/gc_ws`). `--tex` adds LaTeX + IEEEtran to compile `out/report/main.t
 ## Run
 
 ```
-# terminal 1 (Ubuntu-22.04): simulator + Nav2 on our map
+# every Ubuntu-22.04 terminal, from the repo folder: ROS + Gazebo paths (also works in non-interactive shells)
+. ros/env.sh
+
+# terminal 1: simulator + Nav2 on our map (ready when the log says "lifecycle_manager_navigation ... active")
 ros2 launch ros/launch/gridclear_sim.launch.py            # headless:=true for no Gazebo window
 
 # terminal 2 (Ubuntu-22.04, repo folder)
@@ -45,6 +48,19 @@ After `calibrate`, `python run.py export` adds the viewer preset "q calibrated i
 Code: `gridclear/backend_nav2.py` (Nav2 only, imported lazily), `gridclear/waypoints.py`, `gridclear/scenarios.py`
 (shared runner, pluggable mover), `ros/launch/gridclear_sim.launch.py`, `ros/nav2_params.yaml`,
 `ros/overhead_camera.sdf`, `ros/record_overhead.py`.
+
+## Nav2 parameters (`ros/nav2_params.yaml`)
+
+Humble's `nav2_bringup/params/nav2_params.yaml` with these changes (also in the report's Nav2 table):
+
+| Parameter | Default | Ours | Why |
+|---|---|---|---|
+| `amcl.set_initial_pose`, `initial_pose` | false | true, dock (-1.0, 0.5, yaw 0) | localised at start, no RViz click |
+| `inflation_radius` (both costmaps) | 0.55 m | 0.35 m | AWS doorways are ~0.8 m wide |
+| `cost_scaling_factor` (both costmaps) | 3.0 | 4.0 | cost falls off faster next to walls |
+| `xy_goal_tolerance` | 0.25 m | 0.25 m (kept) | a hop succeeds within 25 cm of the node |
+
+The overhead camera publishes `/overhead/image_raw` (1280×720, 10 Hz); clips are re-encoded to H.264 when ffmpeg is present.
 
 ## Door fallback (only if needed)
 

@@ -1,0 +1,19 @@
+\begin{table}[t]
+\centering
+\footnotesize
+\caption{Changes to the ROS~2 Humble Nav2 defaults (\texttt{ros/nav2\_params.yaml}).}
+\label{tab:nav2_params}
+\begin{adjustbox}{max width=\columnwidth}
+\begin{tabular}{lll}
+\toprule
+Nav2 parameter & Default & Ours \\
+\midrule
+AMCL initial pose & unset & dock $(-1.0, 0.5)$ \\
+inflation radius & 0.55 m & 0.35 m \\
+cost scaling factor & 3.0 & 4.0 \\
+goal tolerance $xy$ & 0.25 m & 0.25 m \\
+hop stall timeout & -- & 20 s without 5 cm progress, 1 retry \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}

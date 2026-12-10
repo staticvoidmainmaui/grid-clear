@@ -21,11 +21,12 @@ import time
 
 import rclpy
 from action_msgs.msg import GoalStatus
-from geometry_msgs.msg import PoseStamped
+from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped
 from nav2_msgs.action import NavigateToPose
 from rclpy.action import ActionClient
 from rclpy.node import Node
 from rclpy.parameter import Parameter
+from rclpy.qos import DurabilityPolicy, QoSProfile
 
 
 class Nav2Client(Node):
@@ -34,7 +35,21 @@ class Nav2Client(Node):
         self.set_parameters([Parameter("use_sim_time", Parameter.Type.BOOL, True)])
         self.house, self.stall_s, self.max_hop_s = house, stall_s, max_hop_s
         self.ac = ActionClient(self, NavigateToPose, "navigate_to_pose")
-        self._remaining = None
+        self._pos = None
+
+    def locate(self, timeout: float = 10.0) -> int:
+        """Nearest node to the AMCL pose (the robot may be left anywhere by an earlier run)."""
+        got = []
+        sub = self.create_subscription(PoseWithCovarianceStamped, "amcl_pose", got.append,
+                                       QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+        t0 = time.monotonic()
+        while not got and time.monotonic() - t0 < timeout:
+            rclpy.spin_once(self, timeout_sec=0.2)
+        self.destroy_subscription(sub)
+        if not got:
+            return self.house.dock
+        p = got[-1].pose.pose.position
+        return min(range(len(self.house.nodes)), key=lambda i: math.dist((p.x, p.y), (self.house.nodes[i].x, self.house.nodes[i].y)))
 
     def wait_ready(self, timeout: float = 120.0) -> bool:
         return self.ac.wait_for_server(timeout_sec=timeout)
@@ -49,12 +64,15 @@ class Nav2Client(Node):
         return p
 
     def _feedback(self, msg):
-        self._remaining = msg.feedback.distance_remaining
+        # progress = how far the robot itself has moved. distance_remaining is 0.0 until Nav2 has a plan
+        # and jumps on replans, so it cannot tell a stalled robot from a moving one.
+        p = msg.feedback.current_pose.pose.position
+        self._pos = (p.x, p.y)
 
     def _attempt(self, u: int, yaw: float) -> bool:
         goal = NavigateToPose.Goal()
         goal.pose = self._pose(u, yaw)
-        self._remaining = None
+        self._pos = None
         fut = self.ac.send_goal_async(goal, feedback_callback=self._feedback)
         rclpy.spin_until_future_complete(self, fut, timeout_sec=30.0)
         handle = fut.result()
@@ -62,12 +80,12 @@ class Nav2Client(Node):
             return False
         res = handle.get_result_async()
         t0 = best_t = time.monotonic()
-        best = float("inf")
+        anchor = None                     # last pose at which the robot had made 5 cm of progress
         while not res.done():
             rclpy.spin_once(self, timeout_sec=0.2)
             now = time.monotonic()
-            if self._remaining is not None and self._remaining < best - 0.05:
-                best, best_t = self._remaining, now
+            if self._pos is not None and (anchor is None or math.dist(self._pos, anchor) > 0.05):
+                anchor, best_t = self._pos, now
             if now - best_t > self.stall_s or now - t0 > self.max_hop_s:
                 cf = handle.cancel_goal_async()
                 rclpy.spin_until_future_complete(self, cf, timeout_sec=10.0)
@@ -128,7 +146,7 @@ class Nav2Mover:
     def begin(self, v: int) -> None:
         """Before a run: drive the robot to the scenario's start node (untimed setup)."""
         global _LOCATION
-        here = self.house.dock if _LOCATION is None else _LOCATION
+        here = self.nav.locate() if _LOCATION is None else _LOCATION
         if here != v and not self.nav.drive_to(self.house.shortest_path(here, v)):
             raise RuntimeError(f"could not drive to the start node {self.house.nodes[v].name}")
         _LOCATION = v
@@ -162,13 +180,16 @@ class Nav2Mover:
         return v, b - P.blocked_cost, "blocked"
 
 
-def calibrate(house, hops: int = 10) -> list[dict]:
-    """Open-door check: every edge, `hops` single-hop goals alternating direction, no q_e draws."""
+def calibrate(house, hops: int = 10, only: set | None = None) -> list[dict]:
+    """Open-door check: every edge (or the names in `only`, e.g. {"living-tv"}), `hops` single-hop goals
+    alternating direction, no q_e draws."""
     global _LOCATION
     nav = client(house)
-    here = house.dock if _LOCATION is None else _LOCATION
+    here = nav.locate() if _LOCATION is None else _LOCATION
     rows = []
     for e in house.edges:
+        if only and f"{house.nodes[e.u].name}-{house.nodes[e.v].name}" not in only:
+            continue
         if not nav.drive_to(house.shortest_path(here, e.u)):
             raise RuntimeError(f"could not reach {house.nodes[e.u].name}")
         here, times, fails = e.u, [], 0

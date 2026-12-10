@@ -48,5 +48,11 @@
   "heldoutRoomsMin": 5,
   "heldoutRoomsMax": 10,
   "nScenarios": 11,
-  "nReproduced": 11
+  "nReproduced": 11,
+  "navHops": 100,
+  "navHopSuccess": "100",
+  "navWorstEdge": "100",
+  "navMeanHop": "18.7",
+  "navDemos": 4,
+  "navDemosMatch": 4
 }

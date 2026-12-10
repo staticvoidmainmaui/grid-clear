@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<!-- Static top-down camera over the AWS Small House for `python run.py nav2 --record` (#10).
+<!-- Static top-down camera over the AWS Small House for run.py nav2 (record flag) (#10).
      Publishes /overhead/image_raw. Pose: 17 m above the house centre, looking straight down. -->
 <sdf version="1.6">
   <model name="overhead_cam">
@@ -15,7 +15,6 @@
           <clip><near>0.1</near><far>40</far></clip>
         </camera>
         <plugin name="overhead_camera" filename="libgazebo_ros_camera.so">
-          <ros><namespace>/overhead</namespace></ros>
           <camera_name>overhead</camera_name>
           <frame_name>overhead_link</frame_name>
         </plugin>

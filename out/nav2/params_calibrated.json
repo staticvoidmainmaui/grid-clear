@@ -1,0 +1,10 @@
+{
+  "edge_q": {
+    "bedroom-hall_w": 0.2,
+    "study-hall_w": 0.2,
+    "hall_w-living": 0.2,
+    "living-dining": 0.2,
+    "dining-entry": 0.2
+  },
+  "hops_per_edge": 10
+}

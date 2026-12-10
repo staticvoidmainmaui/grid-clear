@@ -3,7 +3,7 @@
 % Every number in the prose is a macro from numbers.tex, so re-running the pipeline updates the paper.
 % Sections hold short factual stubs: rewrite them in your own words.
 \documentclass[conference]{IEEEtran}
-\usepackage{graphicx,booktabs,amsmath,amssymb,url,pifont}
+\usepackage{graphicx,booktabs,amsmath,amssymb,url,pifont,adjustbox}
 \usepackage[hidelinks]{hyperref}
 \newcommand{\cmark}{\ding{51}}
 \newcommand{\xmark}{\ding{55}}
@@ -95,8 +95,20 @@ pipeline and parameters, not a learned policy.
 \tabin{heldout}
 
 \section{Robot Stack Proof of Concept (TurtleBot3 + Nav2)}
-% Same policy, shield and monitors; Nav2 executes one edge per goal; failure = blocked; calibration of q_e.
+The same policy, shield and runtime monitors run unchanged on a simulated TurtleBot3 Waffle Pi with ROS~2 Humble
+Nav2~\cite{nav2} in the AWS Small House (Gazebo~11). Only the move step changes: Nav2 receives one adjacent node's
+waypoint per goal, never a distant room, so it cannot reroute through rooms the MDP did not plan for. Door blocking is
+drawn from the model's $q_e$ before a goal is sent; a real navigation failure (no 5\,cm progress in 20\,s, after one
+retry) is treated as a blocked try. Battery and monitors stay on logical steps, so slow hops cannot break a guarantee.
+Table~\ref{tab:nav2_params} lists the parameter changes.
+\ifdefined\navHops With doors open, \navHopSuccess\% of \navHops{} single hops succeeded (worst edge \navWorstEdge\%,
+mean hop \navMeanHop\,s), Table~\ref{tab:nav2_calibration}.\fi
+\ifdefined\navDemos \navDemosMatch{} of \navDemos{} demo scenarios gave the same monitor verdicts as graph mode
+(Table~\ref{tab:nav2_compare}).\fi{} This is a proof of concept for the execution layer; all statistics above come
+from the graph simulator.
+\tabin{nav2_params}
 \tabin{nav2_calibration}
+\tabin{nav2_compare}
 
 \section{Limitations}\label{sec:limits}
 \textbf{L1} Probability 1 needs free waiting: if a blocked try drains battery, no state is safe and only MaxSat remains.

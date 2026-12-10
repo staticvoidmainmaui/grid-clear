@@ -1,0 +1,5 @@
+scenario,graph_reproduced,nav2_reproduced,graph_monitors,nav2_monitors,verdicts_match,hops,nav2_fail,blocked_model,mean_hop_s,steps
+Probability-1 response,True,True,"{""M1"": ""ok"", ""M2"": ""ok"", ""M3"": ""ok"", ""M4"": ""ok""}","{""M1"": ""ok"", ""M2"": ""ok"", ""M3"": ""ok"", ""M4"": ""ok""}",True,8,0,1,21.45,25
+Door blocked mid-response,True,True,"{""M1"": ""ok"", ""M2"": ""ok"", ""M3"": ""ok"", ""M4"": ""ok""}","{""M1"": ""ok"", ""M2"": ""ok"", ""M3"": ""ok"", ""M4"": ""ok""}",True,13,0,6,22.43,35
+"Same state, shielded: recover first",True,True,"{""M1"": ""ok"", ""M2"": ""ok"", ""M3"": ""ok"", ""M4"": ""ok""}","{""M1"": ""ok"", ""M2"": ""ok"", ""M3"": ""ok"", ""M4"": ""ok""}",True,11,0,2,21.81,40
+Greedy without shield gets stranded,True,True,"{""M1"": ""bad"", ""M2"": ""ok"", ""M3"": ""bad"", ""M4"": ""ok""}","{""M1"": ""bad"", ""M2"": ""ok"", ""M3"": ""bad"", ""M4"": ""ok""}",True,4,0,0,16.86,5
