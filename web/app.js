@@ -95,9 +95,9 @@
       ["blocked cost", p.blocked_cost], ["γ", p.gamma], ["|W|", `${C.Wsize} / ${C.nPatrol}`]]
       .map(([a, b]) => `<span>${a}</span><b>${b}</b>`).join("");
     const names = { dock_wait: "wait at dock", greedy: "greedy, no shield", shield_blind: "shielded, risk-blind", shield_aware: "shielded, risk-aware (ours)" };
-    $("metrics").innerHTML = "<tr><th>policy</th><th>stranded</th><th>LTL fail</th><th>resp mean/max</th><th>fetches</th></tr>" +
+    $("metrics").innerHTML = "<tr><th>policy</th><th>stranded</th><th>LTL fail</th><th>resp mean/p95/max</th><th>fetches</th></tr>" +
       C.metrics.map((m) => `<tr class="${m.policy === "shield_aware" ? "ours" : ""}"><td>${names[m.policy]}</td>` +
-        `<td>${m.stranded_episodes}</td><td>${m.monitor_violations}</td><td>${m.resp_mean ?? "-"} / ${m.resp_max ?? "-"}</td><td>${m.fetches}</td></tr>`).join("");
+        `<td>${m.stranded_episodes}</td><td>${m.monitor_violations}</td><td>${m.resp_mean ?? "-"} / ${m.resp_p95 ?? "-"} / ${m.resp_max ?? "-"}</td><td>${m.fetches}</td></tr>`).join("");
   }
 
   function reset() {

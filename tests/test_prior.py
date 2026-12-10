@@ -34,3 +34,20 @@ def test_W_and_min_battery_unchanged_by_prior_values():
     S = solve(aws.build(0.2), Params(B=10, kappa=2), with_policies=False)
     assert len(S["W"]) == 204
     assert S["min_battery"] == [6, 6, 5, 4, 5, 5, 5, 6, 6]
+
+
+def test_tails_modes_and_stats():
+    from gridclear.sim import evaluate, resp_stats
+    from gridclear.tails import MODES, true_prior
+    pi = prior.fall_prior(aws.build())
+    for m in MODES:
+        tp = true_prior(pi, m)
+        assert abs(sum(tp) - 1) < 1e-9 and sorted(tp) == sorted(pi) or m == "uniform"
+    inv = true_prior(pi, "inverted")
+    assert max(range(len(pi)), key=lambda i: inv[i]) == min(range(len(pi)), key=lambda i: pi[i])
+    st = resp_stats([1, 2, 3, 4, 100])
+    assert st["resp_p50"] == 3 and st["resp_max"] == 100 and st["resp_p95"] <= st["resp_max"]
+    S = solve(aws.build(0.2), Params(B=10, kappa=2))
+    a = evaluate(S, 20, 100, policies=["shield_aware"])
+    b = evaluate(S, 20, 100, policies=["shield_aware"], true_prior=true_prior(S["prior"], "correct"))
+    assert a == b

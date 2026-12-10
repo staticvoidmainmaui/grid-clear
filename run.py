@@ -4,6 +4,7 @@
   python run.py prior            HomeClear fall prior -> out/prior.csv + out/prior_hazards.csv
   python run.py figures          Fix 2: out/figA_heatmap.png + out/figB_sweep.png (+ out/sweep.csv)
   python run.py sim              4-policy evaluation -> out/metrics.csv
+  python run.py tails            fat-tail comparison (1000 runs x 4 true-prior modes) -> out/tails.csv + out/figD_tails.png
   python run.py heldout          ProcTHOR held-out sweep -> out/heldout.csv + out/figC_heldout.png
   python run.py export           web/data.js for the viewer (then open web/index.html)
   python run.py fetch-procthor   re-download ProcTHOR test.jsonl.gz and re-cache the sample
@@ -79,6 +80,18 @@ def cmd_sim(P):
     print("wrote", OUT / "metrics.csv")
 
 
+def cmd_tails(P, episodes=1000):
+    from gridclear.houses import aws_small_house as aws
+    from gridclear.solve import solve
+    from gridclear.tails import fig_d, tails_rows
+    rows = tails_rows(solve(aws.build(P.q), P), episodes=episodes)
+    write_csv(OUT / "tails.csv", [{k: v for k, v in r.items() if k != "responses"} for r in rows])
+    for r in rows:
+        print(f"  {r['mode']:9s} {r['policy']:13s} mean {r['resp_mean']} +/- {r['resp_ci95']}  p95 {r['resp_p95']}  "
+              f"max {r['resp_max']}  stranded {r['stranded_episodes']} (recovery gap {r['stranded_in_recovery']})")
+    print("wrote", OUT / "tails.csv", "and", fig_d(rows))
+
+
 def cmd_heldout(P):
     from gridclear.figures import fig_c, heldout_rows
     rows = heldout_rows(P)
@@ -102,7 +115,7 @@ def cmd_fetch_procthor(P):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["solve", "prior", "figures", "sim", "heldout", "export", "fetch-procthor", "all"])
+    ap.add_argument("cmd", choices=["solve", "prior", "figures", "sim", "tails", "heldout", "export", "fetch-procthor", "all"])
     ap.add_argument("--B", type=int, default=10)
     ap.add_argument("--kappa", type=int, default=2)
     ap.add_argument("--q", type=float, default=0.2)
@@ -111,9 +124,9 @@ def main():
     ap.add_argument("--p-r", type=float, default=0.15)
     a = ap.parse_args()
     P = Params(B=a.B, kappa=a.kappa, q=a.q, blocked_cost=a.blocked_cost, p_u=a.p_u, p_r=a.p_r)
-    cmds = {"solve": [cmd_solve], "prior": [cmd_prior], "figures": [cmd_figures], "sim": [cmd_sim], "heldout": [cmd_heldout],
+    cmds = {"solve": [cmd_solve], "prior": [cmd_prior], "figures": [cmd_figures], "sim": [cmd_sim], "tails": [cmd_tails], "heldout": [cmd_heldout],
             "export": [cmd_export], "fetch-procthor": [cmd_fetch_procthor],
-            "all": [cmd_solve, cmd_prior, cmd_figures, cmd_sim, cmd_heldout, cmd_export]}
+            "all": [cmd_solve, cmd_prior, cmd_figures, cmd_sim, cmd_tails, cmd_heldout, cmd_export]}
     for f in cmds[a.cmd]:
         f(P)
 

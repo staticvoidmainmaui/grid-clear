@@ -1,0 +1,9 @@
+mode,policy,stranded_episodes,stranded_in_recovery,monitor_violations,falls,unanswered_falls,resp_mean,resp_sd,resp_ci95,resp_p50,resp_p95,resp_max,fetches,risk_avoided,outside_W_steps,falls_in_recovery
+correct,shield_blind,3,3,3,5602,0,3.06,1.63,0.04,3,6,9,30074,2099.917,0,43
+correct,shield_aware,3,3,3,5634,1,2.8,1.59,0.04,3,5,10,30251,2107.485,0,29
+uniform,shield_blind,4,4,4,5643,3,2.87,1.55,0.04,3,5,10,29946,2089.221,0,47
+uniform,shield_aware,6,6,6,5625,3,2.8,1.49,0.04,3,5,9,30164,2096.565,0,40
+inverted,shield_blind,7,7,7,5674,7,2.72,1.44,0.04,3,5,9,30008,2090.647,0,47
+inverted,shield_aware,8,8,8,5615,8,2.77,1.28,0.03,3,5,9,29924,2078.992,0,51
+shuffled,shield_blind,2,2,2,5610,2,2.94,1.63,0.04,3,6,9,30172,2102.225,0,48
+shuffled,shield_aware,4,4,4,5653,3,2.7,1.57,0.04,3,5,10,30386,2110.974,0,34
