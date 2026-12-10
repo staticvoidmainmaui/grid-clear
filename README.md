@@ -57,7 +57,8 @@ Flags: `--B 10 --kappa 2 --q 0.2 --blocked-cost 0 --p-u 0.02 --p-r 0.15`
 - **Limit found:** after a response the robot can return to the dock *below* W, and a fall during that recovery window has no probability-1 guarantee. It happened 4–10 times in 200 runs. This is logged as `falls_in_recovery`.
 
 ## Honest caveats
-- The HomeClear prior (`gridclear/prior.py`) is a **stub** with placeholder constants. The real numbers come from the earlier report.
+- The fall prior uses HomeClear's toe-contact table (see below). Hazard heights for `toy`, `clutter`, `chair_narrowing`, `wet_floor` and the room-floor base risk are **our assumptions** and are labeled as such in `out/prior_hazards.csv`.
+- Recovery gap (known limit): right after a response the robot can be outside W while recharging. A second fall in that window has no probability-1 guarantee and can strand the robot (1 of 200 shield_blind runs with the HomeClear prior).
 - "Held-out" means the pipeline and parameters are tested on unseen houses. W and the policy are **re-solved per house** (model-based); nothing is learned.
 - ProcTHOR has no rugs, so its houses have no rug-edge hazards.
 - Meds (LTL product) and Escort are **not built**. See the GitHub feature issues.
@@ -65,3 +66,26 @@ Flags: `--B 10 --kappa 2 --q 0.2 --blocked-cost 0 --p-u 0.02 --p-r 0.15`
 ## Layout
 `gridclear/` house · prior · mdp · hard · soft · maxsat · solve · sim · monitors · figures · export · houses/{aws_small_house, procthor}
 `web/` viewer · `assets/` AWS map, ProcTHOR sample · `ros/` Nav2 notes · `tests/`
+
+## HomeClear fall prior (use case)
+
+The resident is an older adult with a walker, just home from the hospital. HomeClear (our earlier project) gives the
+chance that a toe catches an obstacle on one stride, by obstacle height: about 1 in 578 strides touch a 1 cm obstacle
+(Frontiers in Human Neuroscience 2014, DOI 10.3389/fnhum.2014.00243; table copied from `nrebolloso/homeclear@afd2e4c`,
+see `homeclear_contact_table/`). Each furniture model in the AWS house maps to a hazard kind and a height, the height is
+looked up in the table, and a room's fall prior is (sum of per-stride contact chances) x (strides per day in that room).
+The robot uses it to wait near the rooms where a fall is most likely and to value fetches that spare a risky walk.
+
+| Hazard kind | Height | Per stride | Source |
+|---|---|---|---|
+| cord | 5 mm | 2.41e-4 | HomeClear |
+| rug_edge | 10 mm | 1.68e-3 | HomeClear |
+| bath_mat | 15 mm | 3.02e-3 | HomeClear |
+| chair_narrowing | 12.5 mm (equivalent) | 2.42e-3 | assumption |
+| clutter | 20 mm | 3.81e-3 | assumption |
+| toy | 30 mm | 4.42e-3 | assumption |
+| room floor (thresholds) | 5 mm | 2.41e-4 | assumption |
+
+`python run.py prior` writes `out/prior.csv` (per room) and `out/prior_hazards.csv`. W and the min-battery heatmap do
+not depend on the prior's values (only on which rooms have pi > 0), so Fig A and the W column of Fig B are unchanged.
+
