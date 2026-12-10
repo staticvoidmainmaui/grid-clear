@@ -1,9 +1,9 @@
 frm,to,door,outcome,seconds
 living,dining,dining_door,blocked_model,0.0
-living,dining,dining_door,moved,32.43
-dining,living,dining_door,moved,32.81
-living,hall_w,hall_arch,moved,12.77
-hall_w,bedroom,bedroom_door,moved,12.86
-bedroom,hall_w,bedroom_door,moved,15.46
-hall_w,living,hall_arch,moved,11.97
-living,dining,dining_door,moved,31.83
+living,dining,dining_door,moved,31.48
+dining,living,dining_door,moved,34.48
+living,hall_w,hall_arch,moved,12.21
+hall_w,bedroom,bedroom_door,moved,12.17
+bedroom,hall_w,bedroom_door,moved,13.96
+hall_w,living,hall_arch,moved,12.12
+living,dining,dining_door,moved,30.42

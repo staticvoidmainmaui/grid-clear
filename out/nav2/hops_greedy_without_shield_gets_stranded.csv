@@ -1,5 +1,5 @@
 frm,to,door,outcome,seconds
-kitchen,dining,,moved,13.76
-dining,living,dining_door,moved,29.32
-living,hall_w,hall_arch,moved,12.26
-hall_w,bedroom,bedroom_door,moved,12.11
+kitchen,dining,,moved,14.08
+dining,living,dining_door,moved,32.83
+living,hall_w,hall_arch,moved,13.01
+hall_w,bedroom,bedroom_door,moved,12.02
