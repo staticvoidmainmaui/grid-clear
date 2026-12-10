@@ -9,3 +9,4 @@ Tight battery heatmap,T1,supports,shield_aware,graph,True,120,1,1,False,1.0,ok,o
 Held-out ProcTHOR house,T1 T2,supports,shield_aware,graph,True,30,1,1,False,1.0,ok,ok,ok,ok,ok,Supports T1 T2: the shielded robot met every objective. Response took 0 steps.
 Long random run (risk-aware),T1 T2,supports,shield_aware,graph,True,300,4,4,False,1.0,ok,ok,ok,ok,ok,Supports T1 T2: the shielded robot met every objective. Response took 4 steps.
 Unlikely-room fall (fat tail),T2,supports,shield_aware,graph,True,40,1,1,False,1.0,ok,ok,ok,ok,ok,Supports T2: the shielded robot met every objective. Response took 1 steps.
+"Forced block, blocked try costs battery",L4 L1,limit,shield_aware,graph,True,11,1,0,True,0.0,FAIL,FAIL,ok,ok,FAIL,"Documents L4 L1: forced (adversarial) door blocks are outside the model; probability 1 needs free waiting (blocked try costs battery: W empty, MaxSat only). Outside the thesis' probability-1 guarantee. Best achievable probability (MaxSat) 0.000."

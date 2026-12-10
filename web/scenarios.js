@@ -152,4 +152,20 @@ at 20 fall entry
 steps 40
 expect M1 ok; M2 ok; stranded no; answered>=1
 note The entry has the lowest fall prior, so the risk-aware robot waits far from it (near the bedroom and gym). A fall there is still answered with probability 1, just slower: this is the tail of Fig D. Change "policy" to shield_blind and run again to compare the response time.`,
+
+`title Forced block, blocked try costs battery
+slide Limit: a door held shut on purpose is outside the model
+claim L4 L1
+role limit
+house 0
+config 2
+policy shield_aware
+start living 10
+random off
+seed 11
+at 1 fall bedroom
+at 2 block bedroom_door 12
+steps 30
+expect stranded yes; maxsat<1
+note An adversary holds the bedroom door shut for 12 steps while the robot waits at it, and every blocked try costs 1 battery (W is empty for this config). The robot runs out of battery at the door. Under the model, 10 blocks in a row have probability 0.2^10 (about 1e-7); a forced block is not random, so it is outside the guarantee. With blocked cost 0 (preset 2) the same block only delays the response.`,
 ];

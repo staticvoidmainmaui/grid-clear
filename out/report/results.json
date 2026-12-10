@@ -47,6 +47,6 @@
   "heldoutAtB": 100,
   "heldoutRoomsMin": 5,
   "heldoutRoomsMax": 10,
-  "nScenarios": 10,
-  "nReproduced": 10
+  "nScenarios": 11,
+  "nReproduced": 11
 }
