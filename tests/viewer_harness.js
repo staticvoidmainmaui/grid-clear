@@ -23,5 +23,13 @@ const sb = { window: win, document: { getElementById: el, createElement: () => e
 vm.createContext(sb);
 for (const f of ["data.js", "scenarios.js", "app.js"]) vm.runInContext(fs.readFileSync(path.join(dir, f), "utf8"), sb, { filename: f });
 let bad = 0;
-for (const r of win.__runAll()) { console.log(r[1] ? "PASS" : "FAIL", r[0], r[2] || ""); if (!r[1]) bad++; }
+for (const r of win.__runAll()) {
+  const L = r[3];
+  console.log(r[1] ? "PASS" : "FAIL", r[0], r[2] || "", L ? `| ${L.claim} ${L.role} | ${L.meaning}` : "");
+  if (!r[1]) bad++;
+}
+for (const fmt of ["Md", "Tex"]) {             // report-table export
+  el("sc" + "Copy" + fmt).onclick();
+  if (!win.__lastReportTable || win.__lastReportTable.split(String.fromCharCode(10)).length < 5) { console.log("FAIL copy", fmt); bad++; }
+}
 process.exit(bad ? 1 : 0);

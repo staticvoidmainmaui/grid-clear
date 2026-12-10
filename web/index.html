@@ -60,6 +60,10 @@
         <button id="scRun" class="primary">&#9654; Run scenario</button>
         <button id="scAll">Run all presets</button>
         <button id="scClear">Clear (free play)</button>
+        <span class="sep"></span>
+        <button id="scCopyMd" title="Copy the last Run-all table as Markdown">Copy table (Markdown)</button>
+        <button id="scCopyTex" title="Copy the last Run-all table as LaTeX (booktabs)">Copy table (LaTeX)</button>
+        <button id="scPng" title="Download the map canvas as a PNG figure">Save map PNG</button>
       </div>
       <div class="scgrid">
         <textarea id="scText" spellcheck="false"></textarea>
@@ -67,11 +71,16 @@
           <div class="tgrid">
             <div class="tl">Scenario</div><div id="scTitle" class="sctitle"></div>
             <div class="tl">Slide</div><div id="scSlide"></div>
+            <div class="tl">Claim</div><div id="scClaim"></div>
             <div class="tl">What happens</div><div id="scNote"></div>
             <div class="tl">Expected</div><div id="scExpect"></div>
-            <div class="tl">Result</div><div id="scResult"></div>
+            <div class="tl">Reproduced</div><div id="scResult"></div>
+            <div class="tl">Objectives</div><div id="scObj"></div>
+            <div class="tl">Meaning</div><div id="scMeaning"></div>
           </div>
           <details><summary>Scenario syntax</summary><pre>title &lt;text&gt;   slide &lt;text&gt;   note &lt;text&gt;
+claim T1 T2 L1 L2 L3 L4   (thesis claim / known limit evidenced)
+role supports | contrast | limit
 house &lt;index&gt;  config &lt;index&gt;   (dropdown order, from 0)
 policy shield_aware | shield_blind | dock_wait | greedy
 start &lt;room|dock&gt; &lt;battery&gt;

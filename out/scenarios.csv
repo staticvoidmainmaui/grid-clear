@@ -1,0 +1,11 @@
+title,claim,role,policy,backend,reproduced,steps,falls,answered,stranded,min_maxsat,obj_M1,obj_M2,obj_M3,obj_M4,obj_G,meaning
+Probability-1 response,T2,supports,shield_aware,graph,True,25,1,1,False,1.0,ok,ok,ok,ok,ok,Supports T2: the shielded robot met every objective. Response took 3 steps.
+Door blocked mid-response,T2 L2,supports,shield_aware,graph,True,35,1,1,False,1.0,ok,ok,ok,ok,ok,Supports T2 L2: the shielded robot met every objective. Response took 9 steps.
+Greedy without shield gets stranded,T1,contrast,greedy,graph,True,5,1,1,True,0.0,FAIL,ok,FAIL,ok,FAIL,"Supports T1 by contrast: without the shield, the robot fails: never stranded, back to dock, guarantee available (stranded at t=4)."
+"Same state, shielded: recover first",T1 T2,supports,shield_aware,graph,True,40,1,1,False,1.0,ok,ok,ok,ok,ok,Supports T1 T2: the shielded robot met every objective. Response took 5 steps.
+W empty: MaxSat fallback,L1,limit,shield_aware,graph,True,30,1,1,False,0.9933,ok,ok,ok,ok,FAIL,"Documents L1: probability 1 needs free waiting (blocked try costs battery: W empty, MaxSat only). Outside the thesis' probability-1 guarantee. Best achievable probability (MaxSat) 0.993."
+Recovery gap (known limit),L3,limit,shield_aware,graph,True,7,2,1,True,0.0,FAIL,FAIL,ok,ok,FAIL,Documents L3: recovery gap: a fall while recharging below W has no probability-1 guarantee. Outside the thesis' probability-1 guarantee. Best achievable probability (MaxSat) 0.000.
+Tight battery heatmap,T1,supports,shield_aware,graph,True,120,1,1,False,1.0,ok,ok,ok,ok,ok,Supports T1: the shielded robot met every objective. Response took 2 steps.
+Held-out ProcTHOR house,T1 T2,supports,shield_aware,graph,True,30,1,1,False,1.0,ok,ok,ok,ok,ok,Supports T1 T2: the shielded robot met every objective. Response took 0 steps.
+Long random run (risk-aware),T1 T2,supports,shield_aware,graph,True,300,4,4,False,1.0,ok,ok,ok,ok,ok,Supports T1 T2: the shielded robot met every objective. Response took 4 steps.
+Unlikely-room fall (fat tail),T2,supports,shield_aware,graph,True,40,1,1,False,1.0,ok,ok,ok,ok,ok,Supports T2: the shielded robot met every objective. Response took 1 steps.

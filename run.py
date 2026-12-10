@@ -7,6 +7,8 @@
   python run.py tails            fat-tail comparison (1000 runs x 4 true-prior modes) -> out/tails.csv + out/figD_tails.png
   python run.py heldout          ProcTHOR held-out sweep -> out/heldout.csv + out/figC_heldout.png
   python run.py export           web/data.js for the viewer (then open web/index.html)
+  python run.py scenarios        run the viewer's scenario bundle headless -> out/scenarios.csv (thesis verdicts)
+  python run.py report [--zip]   IEEE report kit -> out/report/ (figures, LaTeX tables, numbers.tex, main.tex)
   python run.py fetch-procthor   re-download ProcTHOR test.jsonl.gz and re-cache the sample
   python run.py all              figures + sim + heldout + export
 
@@ -86,6 +88,9 @@ def cmd_tails(P, episodes=1000):
     from gridclear.tails import fig_d, tails_rows
     rows = tails_rows(solve(aws.build(P.q), P), episodes=episodes)
     write_csv(OUT / "tails.csv", [{k: v for k, v in r.items() if k != "responses"} for r in rows])
+    import json
+    (OUT / "tails_responses.json").write_text(json.dumps(
+        [{"mode": r["mode"], "policy": r["policy"], "responses": r["responses"]} for r in rows]), encoding="utf-8")
     for r in rows:
         print(f"  {r['mode']:9s} {r['policy']:13s} mean {r['resp_mean']} +/- {r['resp_ci95']}  p95 {r['resp_p95']}  "
               f"max {r['resp_max']}  stranded {r['stranded_episodes']} (recovery gap {r['stranded_in_recovery']})")
@@ -97,6 +102,26 @@ def cmd_heldout(P):
     rows = heldout_rows(P)
     write_csv(OUT / "heldout.csv", rows)
     print("wrote", OUT / "heldout.csv", "and", fig_c(rows))
+
+
+def cmd_scenarios(P):
+    from gridclear.scenarios import OBJECTIVES, rows_for_csv, run_all
+    res = run_all()
+    write_csv(OUT / "scenarios.csv", rows_for_csv(res))
+    for r in res:
+        dots = " ".join(f"{k}:{'-' if r['objectives'][k] is None else ('ok' if r['objectives'][k] else 'FAIL')}"
+                        for k, _ in OBJECTIVES)
+        print(f"  {'reproduced' if r['reproduced'] else 'NOT REPRODUCED':14s} {r['title'][:38]:38s} "
+              f"{r['claim']:6s} {r['role']:9s} {dots}")
+    print(f"{sum(r['reproduced'] for r in res)}/{len(res)} reproduced; wrote", OUT / "scenarios.csv")
+    return res
+
+
+def cmd_report(P, make_zip=False):
+    from gridclear.report import build
+    from gridclear.scenarios import run_all
+    path = build(P, run_all(), make_zip=make_zip)
+    print("wrote", path, "(main.tex, numbers.tex, tables/, figures/" + (", overleaf.zip)" if make_zip else ")"))
 
 
 def cmd_export(P):
@@ -115,18 +140,21 @@ def cmd_fetch_procthor(P):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["solve", "prior", "figures", "sim", "tails", "heldout", "export", "fetch-procthor", "all"])
+    ap.add_argument("cmd", choices=["solve", "prior", "figures", "sim", "tails", "heldout", "export", "scenarios", "report", "fetch-procthor", "all"])
     ap.add_argument("--B", type=int, default=10)
     ap.add_argument("--kappa", type=int, default=2)
     ap.add_argument("--q", type=float, default=0.2)
     ap.add_argument("--blocked-cost", type=int, default=0)
     ap.add_argument("--p-u", type=float, default=0.02)
     ap.add_argument("--p-r", type=float, default=0.15)
+    ap.add_argument("--zip", action="store_true", help="report: also write out/report/overleaf.zip")
     a = ap.parse_args()
     P = Params(B=a.B, kappa=a.kappa, q=a.q, blocked_cost=a.blocked_cost, p_u=a.p_u, p_r=a.p_r)
     cmds = {"solve": [cmd_solve], "prior": [cmd_prior], "figures": [cmd_figures], "sim": [cmd_sim], "tails": [cmd_tails], "heldout": [cmd_heldout],
-            "export": [cmd_export], "fetch-procthor": [cmd_fetch_procthor],
-            "all": [cmd_solve, cmd_prior, cmd_figures, cmd_sim, cmd_tails, cmd_heldout, cmd_export]}
+            "export": [cmd_export], "scenarios": [cmd_scenarios],
+            "report": [lambda P: cmd_report(P, a.zip)], "fetch-procthor": [cmd_fetch_procthor],
+            "all": [cmd_solve, cmd_prior, cmd_figures, cmd_sim, cmd_tails, cmd_heldout, cmd_export, cmd_scenarios,
+                    lambda P: cmd_report(P, True)]}
     for f in cmds[a.cmd]:
         f(P)
 

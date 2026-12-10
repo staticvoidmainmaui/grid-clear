@@ -23,13 +23,13 @@ from .solve import solve  # noqa: E402
 OUT = Path(__file__).resolve().parents[1] / "out"
 
 
-def fig_a(P: Params, path: Path | None = None) -> Path:
+def fig_a(P: Params, path: Path | None = None, figsize=(11, 6.5), title: bool = True) -> Path:
     house = aws.build(P.q)
     S = solve(house, P, with_policies=False)
     img, meta = aws.load_map()
     ox, oy = meta["origin"][:2]
     res, H, Wd = meta["resolution"], meta["height"], meta["width"]
-    fig, ax = plt.subplots(figsize=(11, 6.5))
+    fig, ax = plt.subplots(figsize=figsize)
     ax.imshow(img, cmap="gray", extent=[ox, ox + Wd * res, oy, oy + H * res], origin="upper", vmin=0, vmax=255)
     mb = S["min_battery"]
     cmap = plt.get_cmap("RdYlGn_r")
@@ -47,18 +47,19 @@ def fig_a(P: Params, path: Path | None = None) -> Path:
         mark = "s" if i == house.dock else "o"
         ax.plot(nd.x, nd.y, mark, color="black", ms=9 if i == house.dock else 6)
         lbl = f"{nd.name}\nb≥{mb[i]}" if mb[i] is not None else f"{nd.name}\nnot in W"
-        ax.text(nd.x + 0.2, nd.y + 0.2, lbl, fontsize=8, weight="bold")
+        ax.text(nd.x + 0.2, nd.y + 0.2, lbl, fontsize=8 if title else 6, weight="bold")
     ax.set_xlim(-9.8, 9.8)
     ax.set_ylim(-6.0, 5.8)
     sm = plt.cm.ScalarMappable(cmap=cmap, norm=plt.Normalize(lo, hi))
     fig.colorbar(sm, ax=ax, shrink=0.7, label="min battery to be inside W")
-    ax.set_title(f"Fig A: AWS Small House: min battery to stay inside W  (B={P.B}, κ={P.kappa}, q={P.q}, "
-                 f"blocked_cost={P.blocked_cost}; dock = ■ {house.nodes[house.dock].name}; dashed = door)")
+    if title:
+        ax.set_title(f"Fig A: AWS Small House: min battery to stay inside W  (B={P.B}, κ={P.kappa}, q={P.q}, "
+                     f"blocked_cost={P.blocked_cost}; dock = ■ {house.nodes[house.dock].name}; dashed = door)")
     ax.set_xlabel("x [m] (map frame)")
     ax.set_ylabel("y [m]")
     path = path or OUT / "figA_heatmap.png"
     path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, dpi=130, bbox_inches="tight")
+    fig.savefig(path, dpi=130 if title else 300, bbox_inches="tight")
     plt.close(fig)
     return path
 
@@ -83,9 +84,9 @@ def sweep_B(base: Params, Bs=range(2, 17), house_builder=aws.build) -> list[dict
     return rows
 
 
-def fig_b(base: Params, path: Path | None = None) -> tuple[Path, list[dict]]:
-    rows = sweep_B(base)
-    fig, ax = plt.subplots(figsize=(8, 4.6))
+def fig_b(base: Params, path: Path | None = None, figsize=(8, 4.6), title: bool = True, rows=None) -> tuple[Path, list[dict]]:
+    rows = rows or sweep_B(base)
+    fig, ax = plt.subplots(figsize=figsize)
     for bc, style in ((0, "o-"), (1, "s--")):
         r = [x for x in rows if x["blocked_cost"] == bc]
         ax.plot([x["B"] for x in r], [x["frac"] for x in r], style, label=f"|W|/|S|, blocked_cost={bc}")
@@ -93,11 +94,12 @@ def fig_b(base: Params, path: Path | None = None) -> tuple[Path, list[dict]]:
     empty = [x["B"] for x in r0 if x["W"] == 0]
     if empty:
         ax.axvspan(min(empty) - 0.5, max(empty) + 0.5, color="red", alpha=0.08)
-        ax.text(max(empty) + 0.6, 0.02, f"W = ∅ for B ≤ {max(empty)}", color="red")
+        ax.text(max(empty) + 0.6, 0.02, rf"$W = \emptyset$ for $B \leq {max(empty)}$", color="red",
+                fontsize=10 if title else 6.5)
     ax2 = ax.twinx()
     r1 = [x for x in rows if x["maxsat_dock"] is not None and x["blocked_cost"] == 1]
     ax2.plot([x["B"] for x in r1], [x["maxsat_dock"] for x in r1], "^:", color="purple",
-             label="Fix 1: π-weighted MaxSat from dock (W=∅, cost=1)")
+             label=r"Fix 1: $\pi$-weighted MaxSat from dock ($W=\emptyset$, cost=1)")
     ax2.set_ylim(0, 1.05)
     ax2.set_ylabel("Pr(reach fall room, then dock)", color="purple")
     ax.set_xlabel("battery capacity B")
@@ -105,10 +107,12 @@ def fig_b(base: Params, path: Path | None = None) -> tuple[Path, list[dict]]:
     ax.set_ylim(0, 1.0)
     h1, l1 = ax.get_legend_handles_labels()
     h2, l2 = ax2.get_legend_handles_labels()
-    ax.legend(h1 + h2, l1 + l2, loc="upper left", fontsize=8)
-    ax.set_title(f"Fig B: size of W vs battery capacity (κ={base.kappa}, q={base.q})")
+    ax.legend(h1 + h2, l1 + l2, loc="upper left" if title else "upper center",
+              bbox_to_anchor=None if title else (0.5, -0.2), fontsize=8 if title else 6, frameon=title)
+    if title:
+        ax.set_title(f"Fig B: size of W vs battery capacity (κ={base.kappa}, q={base.q})")
     path = path or OUT / "figB_sweep.png"
-    fig.savefig(path, dpi=130, bbox_inches="tight")
+    fig.savefig(path, dpi=130 if title else 300, bbox_inches="tight")
     plt.close(fig)
     return path, rows
 
@@ -129,20 +133,21 @@ def heldout_rows(base: Params, Bs=range(2, 17)) -> list[dict]:
     return rows
 
 
-def fig_c(rows: list[dict], path: Path | None = None) -> Path:
+def fig_c(rows: list[dict], path: Path | None = None, figsize=(7.5, 4), title: bool = True) -> Path:
     Bs = sorted({r["B"] for r in rows})
     held = [r for r in rows if r["house"] != "aws_small_house"]
     frac = [np.mean([r["nonempty"] for r in held if r["B"] == B]) for B in Bs]
     awsr = [next(r["nonempty"] for r in rows if r["house"] == "aws_small_house" and r["B"] == B) for B in Bs]
-    fig, ax = plt.subplots(figsize=(7.5, 4))
+    fig, ax = plt.subplots(figsize=figsize)
     ax.plot(Bs, frac, "o-", label=f"ProcTHOR held-out (n={len({r['house'] for r in held})})")
     ax.plot(Bs, awsr, "s--", label="AWS Small House (design)")
     ax.set_xlabel("battery capacity B")
-    ax.set_ylabel("fraction of houses with W ≠ ∅")
+    ax.set_ylabel(r"fraction of houses with $W \neq \emptyset$")
     ax.set_ylim(-0.05, 1.05)
     ax.legend()
-    ax.set_title("Fig C: held-out houses: is a prob-1 response guarantee possible?")
+    if title:
+        ax.set_title("Fig C: held-out houses: is a prob-1 response guarantee possible?")
     path = path or OUT / "figC_heldout.png"
-    fig.savefig(path, dpi=130, bbox_inches="tight")
+    fig.savefig(path, dpi=130 if title else 300, bbox_inches="tight")
     plt.close(fig)
     return path

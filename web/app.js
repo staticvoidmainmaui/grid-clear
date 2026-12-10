@@ -374,7 +374,7 @@
 
   function parseScenario(text) {
     const sc = { title: "custom", slide: "", house: 0, config: 0, policy: "shield_aware", start: null,
-      random: false, seed: 1, events: [], steps: 30, expect: [], note: "" };
+      random: false, seed: 1, events: [], steps: 30, expect: [], note: "", claim: [], role: "supports" };
     const errs = [];
     for (const line of text.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"))) {
       const r = line.split(/\s+/); const k = r.shift(); const rest = r.join(" ");
@@ -385,9 +385,13 @@
       else if (k === "start") sc.start = { room: r[0], b: +r[1] };
       else if (k === "at") sc.events.push({ t: r[0] === "recovery" ? "recovery" : +r[0], kind: r[1], arg: r[2], dur: +(r[3] || 8) });
       else if (k === "expect") sc.expect = rest.split(";").map((x) => x.trim()).filter(Boolean);
+      else if (k === "claim") sc.claim = r;
+      else if (k === "role") sc.role = r[0];
       else errs.push(`unknown line: ${line}`);
     }
     if (!["shield_aware", "shield_blind", "dock_wait", "greedy"].includes(sc.policy)) errs.push(`unknown policy "${sc.policy}"`);
+    if (!["supports", "contrast", "limit"].includes(sc.role)) errs.push(`unknown role "${sc.role}" (supports, contrast, limit)`);
+    for (const c of sc.claim) if (!CLAIMS[c]) errs.push(`unknown claim "${c}" (${Object.keys(CLAIMS).join(", ")})`);
     return { sc, errs };
   }
 
@@ -440,14 +444,48 @@
     });
   }
 
+  // Thesis claims and known limits (same text as gridclear/scenarios.py)
+  const CLAIMS = {
+    T1: "never stranded (probability 1)",
+    T2: "every fall reached, then the dock (probability 1)",
+    L1: "probability 1 needs free waiting (blocked try costs battery: W empty, MaxSat only)",
+    L2: "eventual response, not a deadline",
+    L3: "recovery gap: a fall while recharging below W has no probability-1 guarantee",
+    L4: "forced (adversarial) door blocks are outside the model",
+  };
+  const OBJECTIVES = [["M1", "never stranded"], ["M2", "fall reached"], ["M3", "back to dock"], ["M4", "shield held"], ["G", "guarantee available"]];
+  function objectives() {   // robot objectives regardless of expectations: true / false / null (n/a)
+    const fell = S.falls > 0;
+    const fin = { M1: S.mon.M1, M2: S.pendFall !== null ? "bad" : S.mon.M2, M3: S.pendDock ? "bad" : S.mon.M3, M4: S.mon.M4 };
+    return { M1: fin.M1 === "ok", M2: fell ? fin.M2 === "ok" : null, M3: fell ? fin.M3 === "ok" : null, M4: fin.M4 === "ok", G: fell ? S.minMS === 1 : null };
+  }
+  function meaning(sc, reproduced, obj) {
+    const claims = sc.claim.join(" ") || "-";
+    const failed = OBJECTIVES.filter(([k]) => obj[k] === false).map(([, n]) => n);
+    if (!reproduced) return "Not reproduced: the run did not go as predicted, so this scenario does not evidence its claim.";
+    if (sc.role === "contrast") return `Supports ${claims} by contrast: without the shield, the robot fails: ${failed.join(", ") || "no objective"}${S.stranded ? ` (stranded at t=${S.t - 1})` : ""}.`;
+    if (sc.role === "limit") {
+      const lim = sc.claim.filter((c) => c.startsWith("L")).map((c) => CLAIMS[c]).join("; ") || "known limit";
+      return `Documents ${claims}: ${lim}. Outside the thesis' probability-1 guarantee.${S.minMS < 1 ? ` Best achievable probability (MaxSat) ${S.minMS.toFixed(3)}.` : ""}`;
+    }
+    if (failed.length) return `Reproduced, but objective(s) failed: ${failed.join(", ")}. Does not support ${claims}.`;
+    return `Supports ${claims}: the shielded robot met every objective.${S.responses.length ? ` Response took ${Math.max(...S.responses)} steps.` : ""}`;
+  }
+  function objDots(obj) {
+    return `<div class="objs">${OBJECTIVES.map(([k, n]) => `<span>${dot(obj[k] === null ? "idle" : obj[k] ? "ok" : "bad", obj[k] === null ? "not applicable (no fall)" : "")}${n}</span>`).join("")}</div>`;
+  }
+
   function finishScenario() {
     if (timer) togglePlay();
     const res = checks(SC);
     const pass = res.length > 0 && res.every((r) => r.ok);
-    $("scResult").innerHTML = `${dot(pass ? "ok" : "bad")}<span class="verdict ${pass ? "ok" : "bad"}">${pass ? "PASS" : "FAIL"}</span> after ${S.t} steps` +
+    const obj = objectives(), mean = meaning(SC, pass, obj);
+    $("scResult").innerHTML = `${dot(pass ? "ok" : "bad")}<span class="verdict ${pass ? "ok" : "bad"}">${pass ? "Reproduced" : "Not reproduced"}</span> after ${S.t} steps` +
       checkTable(res.map((r) => [r.ok, `<code>${r.x}</code>`, `got ${r.got}`]));
-    log(`scenario finished: ${pass ? "PASS" : "FAIL"}`, pass ? "good" : "fall");
-    window.__lastScenario = { title: SC.title, pass, res };
+    $("scObj").innerHTML = objDots(obj);
+    $("scMeaning").innerHTML = `<span class="meaning">${mean}</span>`;
+    log(`scenario finished: ${pass ? "reproduced" : "NOT reproduced"}`, pass ? "good" : "fall");
+    window.__lastScenario = { title: SC.title, claim: SC.claim.join(" "), role: SC.role, policy: SC.policy, pass, res, obj, meaning: mean, steps: S.t };
     SC = null;
   }
 
@@ -459,6 +497,8 @@
   function showScenario(sc, errs) {
     $("scTitle").textContent = sc.title;
     $("scSlide").textContent = sc.slide || "-";
+    $("scClaim").innerHTML = sc.claim.length ? `<span class="claimtxt"><b>${sc.claim.join(" ")}</b> · ${sc.role}<br><small>${sc.claim.map((c) => CLAIMS[c] || c).join("; ")}</small></span>` : `- · ${sc.role}`;
+    $("scObj").innerHTML = "-"; $("scMeaning").innerHTML = "-";
     $("scNote").textContent = sc.note || "-";
     $("scExpect").innerHTML = sc.expect.length ? sc.expect.map((x) => `<code>${x}</code>`).join(" ") : "-";
     $("scResult").innerHTML = errs.length
@@ -474,15 +514,37 @@
       let guard = 0;
       while (SC && guard++ < 3000) step();
       const L = window.__lastScenario;
-      rows.push([sc.title, L.pass, L.res.filter((r) => !r.ok).map((r) => `${r.x} (got ${r.got})`).join(", ")]);
+      rows.push([sc.title, L.pass, L.res.filter((r) => !r.ok).map((r) => `${r.x} (got ${r.got})`).join(", "), L]);
     }
     render();
     const nPass = rows.filter((r) => r[1]).length;
     $("scResult").innerHTML = `${dot(nPass === rows.length ? "ok" : "bad")}<span class="verdict ${nPass === rows.length ? "ok" : "bad"}">All presets: ${nPass}/${rows.length} pass</span>` +
-      checkTable(rows.map(([t, p, why]) => [p, t, why]));
-    $("scTitle").textContent = "Run all presets"; $("scSlide").textContent = "-"; $("scNote").textContent = "Every preset in web/scenarios.js, run in order with its own seed."; $("scExpect").textContent = "-";
+      checkTable(rows.map(([t, p, why, L]) => [p, `${t} <small>${L ? `${L.claim} · ${L.role}` : ""}</small>`, why]));
+    $("scObj").innerHTML = `<table class="chk">${rows.filter((r) => r[3]).map(([t, , , L]) => `<tr><td style="width:auto">${t}</td><td>${OBJECTIVES.map(([k, n]) => dot(L.obj[k] === null ? "idle" : L.obj[k] ? "ok" : "bad", n)).join("")}</td></tr>`).join("")}</table>`;
+    $("scMeaning").innerHTML = '<span class="meaning">Hover a dot for the objective. Use "Copy table" for the report; <code>python run.py scenarios</code> writes the same table as CSV/LaTeX.</span>';
+    $("scTitle").textContent = "Run all presets"; $("scSlide").textContent = "-"; $("scClaim").textContent = "-"; $("scNote").textContent = "Every preset in web/scenarios.js, run in order with its own seed."; $("scExpect").textContent = "-";
+    window.__reportRows = rows.filter((r) => r[3]).map((r) => r[3]);
     window.__allResults = rows;
     return rows;
+  }
+
+  function reportTable(fmt) {
+    const rows = window.__reportRows;
+    if (!rows || !rows.length) return null;
+    const o = (L) => OBJECTIVES.map(([k]) => (L.obj[k] === null ? "-" : L.obj[k] ? "ok" : "fail"));
+    if (fmt === "md") return "| Scenario | Claim | Role | Reproduced | " + OBJECTIVES.map(([, n]) => n).join(" | ") + " | Meaning |\n|" + "---|".repeat(5 + OBJECTIVES.length) + "\n" +
+      rows.map((L) => `| ${L.title} | ${L.claim} | ${L.role} | ${L.pass ? "yes" : "no"} | ${o(L).join(" | ")} | ${L.meaning} |`).join("\n");
+    const esc = (s) => String(s).replace(/([&%$#_{}])/g, "\\$1");
+    return "\\begin{tabular}{lllc" + "c".repeat(OBJECTIVES.length) + "}\n\\toprule\nScenario & Claim & Role & Repr. & " + OBJECTIVES.map(([k]) => k).join(" & ") + " \\\\\n\\midrule\n" +
+      rows.map((L) => `${esc(L.title)} & ${L.claim} & ${L.role} & ${L.pass ? "\\checkmark" : "$\\times$"} & ${o(L).map((x) => (x === "ok" ? "\\checkmark" : x === "fail" ? "$\\times$" : "--")).join(" & ")} \\\\`).join("\n") +
+      "\n\\bottomrule\n\\end{tabular}";
+  }
+  function copyReport(fmt) {
+    const txt = reportTable(fmt);
+    if (!txt) { $("scMeaning").innerHTML = `${dot("bad")}Run all presets first, then copy the table.`; return; }
+    navigator.clipboard.writeText(txt).then(() => log(`report table copied (${fmt === "md" ? "Markdown" : "LaTeX"})`, "good"),
+      () => { $("scText").value = txt; log("clipboard blocked: table placed in the text box", "fall"); });
+    window.__lastReportTable = txt;
   }
 
   function initScenarios() {
@@ -493,6 +555,10 @@
     $("scRun").onclick = () => { if (loadScenario($("scText").value)) { $("scResult").innerHTML = `${dot("run")}running…`; togglePlay(); } };
     $("scClear").onclick = () => { SC = null; $("scResult").innerHTML = `${dot("idle")}free play`; reset(); };
     $("scAll").onclick = runAll;
+    $("scCopyMd").onclick = () => copyReport("md");
+    $("scCopyTex").onclick = () => copyReport("tex");
+    $("scPng").onclick = () => { const a = document.createElement("a"); a.href = $("canvas").toDataURL("image/png");
+      a.download = `gridclear_map_t${S.t}.png`; document.body.appendChild(a); a.click(); a.remove(); };
     window.__runAll = runAll;
   }
 
