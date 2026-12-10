@@ -139,6 +139,9 @@ def cmd_waypoints(P):
     print("wrote", waypoints.export())
 
 
+BLOCK_HOLD_S = 3.0     # seconds a blocked door try stays on screen in a recorded clip
+
+
 def _h264(path):
     """Re-encode a recorder clip (mp4v) to H.264 so browsers, slides and Overleaf previews play it."""
     import shutil
@@ -168,17 +171,37 @@ def cmd_nav2(P, scenario=None, demo_all=False, record=False):
             if sc["house"] != 0:
                 raise SystemExit(f"{sc['title']}: Nav2 runs only on the AWS Small House (house 0)")
             slug = "".join(c if c.isalnum() else "_" for c in sc["title"].lower()).strip("_")
-            rec = None
+            rec, status = None, None
+            clip = out / "clips" / f"{slug}.mp4"
+            raw, frames_csv, status_json = (out / "clips" / f".{slug}.raw.mp4", out / "clips" / f".{slug}.frames.csv",
+                                            out / "clips" / ".status.json")
             if record:
+                status_json.unlink(missing_ok=True)
+
+                def status(d, path=status_json):           # atomic write: the recorder never reads half a file
+                    import time
+                    tmp = path.with_suffix(".tmp")
+                    tmp.write_text(json.dumps(d))
+                    tmp.replace(path)
+                    if d.get("outcome") == "blocked":      # a blocked try takes no time in Nav2: hold it on
+                        time.sleep(BLOCK_HOLD_S)           # screen (wall clock only; steps and battery unchanged)
                 rec = subprocess.Popen([sys.executable, str(ROOT / "ros" / "record_overhead.py"),
-                                        str(out / "clips" / f"{slug}.mp4")])
+                                        str(raw), str(status_json), str(frames_csv)])
             try:
-                r = scn.run(text, Nav2Mover)
+                r = scn.run(text, Nav2Mover, status=status)
             finally:
                 if rec:
+                    import time
+                    time.sleep(3.0)                         # hold the final state on screen
                     rec.terminate()
                     rec.wait(timeout=30)
-                    _h264(out / "clips" / f"{slug}.mp4")
+                    sys.path.insert(0, str(ROOT / "ros"))
+                    import clip_overlay
+                    n, kept = clip_overlay.retime(str(raw), str(frames_csv), str(clip))
+                    _h264(clip)
+                    for f in (raw, frames_csv, status_json):
+                        f.unlink(missing_ok=True)
+                    print(f"  clip {clip.name}: {n} frames recorded, {kept} after retiming")
             g = scn.run(text)
             hops = r.pop("hops", [])
             write_csv(out / f"hops_{slug}.csv", hops or [dict(frm="", to="", door="", outcome="", seconds=0)])

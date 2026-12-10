@@ -126,7 +126,9 @@ class GraphMover:
 
 
 # ------------------------------------------------------------------ run (port of app.js step())
-def run(text_or_sc, mover_factory=GraphMover, trace: bool = False) -> dict:
+def run(text_or_sc, mover_factory=GraphMover, trace: bool = False, status=None) -> dict:
+    """Run one scenario. `status`, if given, is called with a small dict of the runner's state before and
+    after every move (used by the Nav2 clip overlay); it never changes the run."""
     sc, errs = parse(text_or_sc) if isinstance(text_or_sc, str) else (text_or_sc, [])
     if errs:
         return dict(title=sc["title"], errors=errs, reproduced=False)
@@ -157,6 +159,18 @@ def run(text_or_sc, mover_factory=GraphMover, trace: bool = False) -> dict:
     st["recovering"] = not in_w(st["v"], st["b"], 0)
     if hasattr(mover, "begin"):            # Nav2: drive to the start node first (untimed setup)
         mover.begin(st["v"])
+
+    def emit(moving=False, target=None, outcome=None, done=False):
+        if status is None:
+            return
+        forced = sorted(k for k, n in st["blocked"].items() if n > 0)
+        status(dict(t=st["t"], steps=sc["steps"], title=sc["title"], mode=st["mode"], ph=st["ph"],
+                    v=names[st["v"]], b=max(0, st["b"]), B=P.B, fall=names[st["j"]] if st["j"] is not None else None,
+                    target=names[target] if target is not None else None, moving=moving, outcome=outcome,
+                    forced=[[names[house.edges[k].u], names[house.edges[k].v]] for k in forced],
+                    mon=dict(st["mon"]), stranded=st["stranded"], done=done))
+
+    emit()
     events = []
     for e in sc["events"]:
         e = dict(e, done=False)
@@ -224,9 +238,12 @@ def run(text_or_sc, mover_factory=GraphMover, trace: bool = False) -> dict:
 
     def apply(a, recharge):
         forced = {k for k, n in st["blocked"].items() if n > 0}
+        emit(moving=a != st["v"], target=a if a != st["v"] else None)
         v2, b2, outcome = mover.move(st["v"], st["b"], a, recharge, forced)
+        frm = st["v"]
         st["blocked_moves"] += outcome == "blocked"
         st["v"], st["b"] = v2, b2
+        emit(target=a if a != frm else None, outcome=outcome)
 
     while True:
         if st["stranded"]:
@@ -284,6 +301,7 @@ def run(text_or_sc, mover_factory=GraphMover, trace: bool = False) -> dict:
         st["t"] += 1
         if st["t"] >= sc["steps"] or st["stranded"]:
             break
+    emit(done=True)
     out = verdict(sc, st, mover.name)
     if hasattr(mover, "hops"):
         out["hops"] = mover.hops

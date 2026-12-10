@@ -62,6 +62,23 @@ Humble's `nav2_bringup/params/nav2_params.yaml` with these changes (also in the 
 
 The overhead camera publishes `/overhead/image_raw` (1280×720, 10 Hz); clips are re-encoded to H.264 when ffmpeg is present.
 
+## Clips (`run.py nav2 --record`)
+
+`ros/record_overhead.py` draws an overlay on every frame (`ros/clip_overlay.py`) from the runner's state, which
+`run.py` writes to `out/nav2/clips/.status.json` on every move:
+
+- a circle and name at every node, the dock as a square;
+- a red star with **FALL** on the fall room while the robot is on its way, green **fall reached** once it arrives;
+- the current hop as a yellow line to a yellow ring on the target node;
+- a blocked try as a red edge with an X (**door blocked**), held on screen for 3 s since a blocked try takes no time
+  in Nav2; a forced block as a thick red edge (**door held shut**);
+- a panel with the scenario, step, mode, battery bar and M1–M4 dots.
+
+The clip starts when the scenario starts (the drive to the start node is not recorded). It is then retimed:
+1× for the first 2 s, 4× (badge in the corner), 1× from 2 s before the robot first reaches the fall room until 2 s
+after it starts moving again, 4×, and 1× for the last 3 s. The camera mapping was checked against the robot's AMCL pose
+at five nodes (within ~10 px).
+
 ## Door fallback (only if needed)
 
 If `nav2_fail` stays above 10% on an edge after tuning, add a keepout mask or move that doorway's waypoints, then re-run
