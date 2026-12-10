@@ -1,130 +1,111 @@
-# grid-clear: household robot with a probability-1 fall response (work in progress)
+<div align="center">
 
-A TurtleBot3-style home robot patrols a house graph, fetches things, and responds to falls of an elderly resident. Falls are drawn from a HomeClear fall-risk prior.
+# 🏠 grid-clear
+
+### A home robot that is *guaranteed* to never strand and to reach every fall,<br>while still doing as many useful fetches as possible.
+
+<p>
+<img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white">
+<img alt="NumPy" src="https://img.shields.io/badge/NumPy-013243?logo=numpy&logoColor=white">
+<img alt="Matplotlib" src="https://img.shields.io/badge/Matplotlib-11557C">
+<img alt="ROS 2 Humble" src="https://img.shields.io/badge/ROS%202-Humble-22314E?logo=ros&logoColor=white">
+<img alt="Nav2" src="https://img.shields.io/badge/Nav2-navigation-22314E?logo=ros&logoColor=white">
+<img alt="Gazebo" src="https://img.shields.io/badge/Gazebo-11-F58113">
+<img alt="TurtleBot3" src="https://img.shields.io/badge/TurtleBot3-Waffle%20Pi-2E8B57">
+<img alt="JavaScript" src="https://img.shields.io/badge/Viewer-JavaScript-F7DF1E?logo=javascript&logoColor=black">
+<img alt="LaTeX" src="https://img.shields.io/badge/Report-IEEE%20LaTeX-008080?logo=latex&logoColor=white">
+<img alt="pytest" src="https://img.shields.io/badge/tests-pytest-0A9EDC?logo=pytest&logoColor=white">
+</p>
+
+<img src="docs/media/nav2_door_blocked.gif" width="760" alt="TurtleBot3 on Nav2 in the AWS Small House: a fall in the study, a door held shut, the robot detours and reaches the fall">
+
+<sub>TurtleBot3 + Nav2 in Gazebo running the verified policy: a fall in the study, the hall door held shut, the robot waits it out, reaches the fall, and returns to the dock.</sub>
+
+</div>
+
+---
+
+## What it is
+
+An assistive robot shares a house with an older adult who walks with a walker. It fetches things, must reach the
+resident after a fall, and must never run out of battery away from its dock. **grid-clear** turns that into a
+Markov decision process over the house and *proves* the safety part instead of hoping for it:
+
+- **Safe set with a probability-1 guarantee.** An almost-sure attractor computes the set *W* of states from which
+  every possible fall room, and then the dock, is reached with probability 1, even though doors block at random.
+- **Shield + optimizer.** A shield keeps patrol inside *W*; inside it, value iteration maximizes useful fetches,
+  optionally weighted by a fall-risk prior so the robot waits near the rooms where falls are most likely.
+- **Graceful fallback.** When no state is safe, a MaxSat solver gives the best achievable probability instead.
+- **Runtime monitors.** Four LTL monitors (never stranded, every fall reached, back to dock, shield held) check
+  every run, in simulation and on the robot.
+- **Evidence-based fall risk.** Room risk comes from a toe-contact model of obstacle heights (rugs, cords, mats)
+  for walker users, mapped onto the furniture of the house.
+- **Same policy on a real robot stack.** The policy and monitors run unchanged on TurtleBot3 + Nav2 in Gazebo, one
+  graph edge per navigation goal, so Nav2 never takes a route the model did not plan.
+
+## Results
+
+| | |
+|---|---|
+| Safe set *W* (AWS Small House, B = 10) | **204 of 396** patrol states |
+| Shielded risk-aware robot, 200 runs | **0 strandings, 0 monitor violations**, every fall answered |
+| Greedy robot without the shield | stranded in **199 / 200** runs |
+| Risk-aware vs risk-blind waiting | mean response **2.80 vs 3.07 steps** (p95 5 vs 6), slightly more fetches |
+| 20 unseen ProcTHOR houses (5–10 rooms) | a safe set exists in **all 20** from B = 7, solved in < 0.12 s each |
+| Nav2 in Gazebo, doors open | **100 / 100** single-edge hops succeed |
+| Demo scenarios on Nav2 | **4 / 4** give the same monitor verdicts as the model |
+
+Known limits are measured, not hidden: a fall during the short recharge window right after a response has no
+probability-1 guarantee (all strandings of the shielded robots happen there), and a door held shut on purpose is
+outside the model. See [docs/model.md](docs/model.md#limits).
+
+<p align="center">
+<img src="docs/media/viewer.png" width="860" alt="Browser viewer: house map shaded by the minimum battery needed to be in W, live state, LTL monitors">
+<br><sub>Browser viewer: the house shaded by the battery needed to stay safe, live robot state and the four LTL monitors.</sub>
+</p>
 
 ## Quick start
+
 ```bash
 pip install -r requirements.txt
-python run.py all        # solve, figures, 4-policy sim, held-out sweep, viewer data (~1 min)
+python run.py all            # solve, simulate, sweep, held-out houses, viewer data, report kit (~2 min)
 ```
-Then open `web/index.html` by double-clicking it (all data is embedded). If your browser blocks `file://`, run `cd web && python -m http.server 8765` and open http://127.0.0.1:8765.
 
-| Command | Output |
+Then open `web/index.html` (double-click; all data is embedded). Pick a scenario under the map and press
+**Run scenario**, or **Run all presets** to check all 11 at once.
+
+| Command | What it does |
 |---|---|
-| `python run.py solve` | \|W\|, min battery per room, state counts |
-| `python run.py figures` | **Fix 2**: `out/figA_heatmap.png`, `out/figB_sweep.png`, `out/sweep.csv` |
-| `python run.py sim` | `out/metrics.csv` (4 policies × 200 runs) |
-| `python run.py heldout` | `out/heldout.csv`, `out/figC_heldout.png` (ProcTHOR) |
-| `python run.py export` | `web/data.js` for the viewer |
-| `python -m pytest tests` | sanity checks (10 tests) |
+| `python run.py solve` | compute *W*, minimum battery per room, state counts |
+| `python run.py sim` | 4 policies × 200 runs → `out/metrics.csv` |
+| `python run.py tails` | risk-aware vs risk-blind under a correct and wrong fall prior |
+| `python run.py heldout` | re-solve 20 unseen ProcTHOR houses |
+| `python run.py scenarios` | run the scenario bundle headless |
+| `python -m pytest` | 30 tests |
 
-### Scenario bundle (viewer, below the map)
-There are 9 seeded presets in `web/scenarios.js`, one per slide claim. Each one checks its expected outcome automatically:
-1. Probability-1 response
-2. Door blocked mid-response
-3. Greedy stranded
-4. Shielded recovery
-5. W empty → MaxSat
-6. Recovery gap
-7. Tight-battery heatmap
-8. Held-out ProcTHOR
-9. Long random run
+Parameters: `--B 10 --kappa 2 --q 0.2 --blocked-cost 0 --p-u 0.02 --p-r 0.15`.
 
-Use **Run scenario** for one preset or **Run all presets** for the whole bundle. You can also edit the text box to write your own, e.g. `at 3 fall kitchen`, `at 1 block hall_arch 6`, `expect M2 ok; stranded no`.
+**On the robot stack** (Ubuntu 22.04 / WSL2, ROS 2 Humble): `bash ros/setup_wsl.sh` once, then
+`. ros/env.sh && ros2 launch ros/launch/gridclear_sim.launch.py` and `python3 run.py nav2 --demo-all --record`.
+Details in [ros/README.md](ros/README.md).
 
-Flags: `--B 10 --kappa 2 --q 0.2 --blocked-cost 0 --p-u 0.02 --p-r 0.15`
+## Repository
 
-## Model (instructor comments addressed)
-- **Houses**
-  - Main (design): the **AWS RoboMaker Small House** occupancy map (5 cm, Nav2-ready, MIT-0), with 9 hand-placed nodes on free cells. This replaces the SLAM step.
-  - Held-out: **20 ProcTHOR test houses** (5–10 rooms, Apache-2.0), loaded from JSON with no Unity needed.
-- **State space:** patrol s = (v, b, ρ) has **396 states**. Each fall room j has a response MDP (v, b, phase) with 198 states. This fits the suggested 100–500 range.
-- **Doors** are blocked with probability q each step. With blocked_cost = 0, the response is *almost-sure*, not sure.
-- **Hard tier** (comment 1: staying in W ≠ reaching):
-  - R_j = almost-sure attractor (nested fixed point) for "reach j, then dock, never stranded".
-  - W = greatest fixed point inside ⋂_j R_j, and the shield keeps the robot in W.
-  - On a fall the robot **switches to the reach strategy**: the SSP-optimal action among actions that stay in R_j. Positive step cost makes that policy proper, so the robot reaches j with probability 1.
-- **Soft tier:** discounted value iteration over shielded actions.
-  - Scenario (b) adds λ × resident-risk-avoided to each fetch, plus a readiness term μ.
-- **Fix 1:** outside R_j, MaxSat value iteration with γ = 1 maximizes Pr(reach j, then dock).
-- **Simulator** (comment 2: no GAMMS): custom graph sim in `gridclear/sim.py`, plus the live browser sim in `web/app.js`. LTL runtime monitors M1–M4 check every run.
+```
+gridclear/    model: house graph, fall prior, MDP, attractor + shield, value iteration, MaxSat, simulator, monitors
+web/          browser viewer and scenario bundle
+ros/          Nav2 launch, parameters, waypoints, overhead recorder
+assets/       AWS Small House map, ProcTHOR sample
+tests/        unit, scenario and design tests
+docs/         model, scenarios, report kit
+```
 
-## Findings so far (B=10, κ=2, q=0.2)
-- W covers 204 of 396 patrol states. Min battery to be in W is 4 at the dock and 6 in the far rooms. W = ∅ for B ≤ 3.
-- **blocked_cost = 1 makes W empty at every B.** Repeated blocking can drain the battery, so only MaxSat (about 0.99 from the dock at B ≥ 8) is available. This is the Fix 1 story.
-- Shielded policies: 0 stranded, 0 monitor violations, 0 unanswered falls in 200 runs. Greedy (no shield): stranded in 198/200 runs.
-- Risk-aware vs risk-blind: mean response 2.86 vs 3.08 steps, with slightly more fetches.
-- **Limit found:** after a response the robot can return to the dock *below* W, and a fall during that recovery window has no probability-1 guarantee. It happened 4–10 times in 200 runs. This is logged as `falls_in_recovery`.
+## More
 
-## Honest caveats
-- The fall prior uses HomeClear's toe-contact table (see below). Hazard heights for `toy`, `clutter`, `chair_narrowing`, `wet_floor` and the room-floor base risk are **our assumptions** and are labeled as such in `out/prior_hazards.csv`.
-- Forced blocks (known limit, #6): the guarantee assumes doors block at random. A door held shut on purpose is outside the model. In the viewer this is the **Force block (adversarial, outside model)** button; with a free blocked try the robot just waits and is delayed (0 strandings, `tests/test_forced_block.py`), with a costly blocked try (W empty) it can strand (preset "Forced block, blocked try costs battery").
-- Recovery gap (known limit): right after a response the robot can be outside W while recharging. A second fall in that window has no probability-1 guarantee and can strand the robot (1 of 200 shield_blind runs with the HomeClear prior).
-- "Held-out" means the pipeline and parameters are tested on unseen houses. W and the policy are **re-solved per house** (model-based); nothing is learned.
-- ProcTHOR has no rugs, so its houses have no rug-edge hazards.
-- Meds (LTL product) and Escort are **not built**. See the GitHub feature issues.
+- [docs/model.md](docs/model.md): the model, fall prior, assumptions and limits
+- [docs/scenarios.md](docs/scenarios.md): the scenario bundle and how runs are judged
+- [docs/report.md](docs/report.md): figures, tables and the IEEE report kit
+- [ros/README.md](ros/README.md): TurtleBot3 + Nav2 backend, calibration and clips
 
-## Layout
-`gridclear/` house · prior · mdp · hard · soft · maxsat · solve · sim · monitors · figures · export · houses/{aws_small_house, procthor}
-`web/` viewer · `assets/` AWS map, ProcTHOR sample · `ros/` Nav2 notes · `tests/`
-
-## HomeClear fall prior (use case)
-
-The resident is an older adult with a walker, just home from the hospital. HomeClear (our earlier project) gives the
-chance that a toe catches an obstacle on one stride, by obstacle height: about 1 in 578 strides touch a 1 cm obstacle
-(Frontiers in Human Neuroscience 2014, DOI 10.3389/fnhum.2014.00243; table copied from `nrebolloso/homeclear@afd2e4c`,
-see `homeclear_contact_table/`). Each furniture model in the AWS house maps to a hazard kind and a height, the height is
-looked up in the table, and a room's fall prior is (sum of per-stride contact chances) x (strides per day in that room).
-The robot uses it to wait near the rooms where a fall is most likely and to value fetches that spare a risky walk.
-
-| Hazard kind | Height | Per stride | Source |
-|---|---|---|---|
-| cord | 5 mm | 2.41e-4 | HomeClear |
-| rug_edge | 10 mm | 1.68e-3 | HomeClear |
-| bath_mat | 15 mm | 3.02e-3 | HomeClear |
-| chair_narrowing | 12.5 mm (equivalent) | 2.42e-3 | assumption |
-| clutter | 20 mm | 3.81e-3 | assumption |
-| toy | 30 mm | 4.42e-3 | assumption |
-| room floor (thresholds) | 5 mm | 2.41e-4 | assumption |
-
-`python run.py prior` writes `out/prior.csv` (per room) and `out/prior_hazards.csv`. W and the min-battery heatmap do
-not depend on the prior's values (only on which rooms have pi > 0), so Fig A and the W column of Fig B are unchanged.
-
-
-## Scenarios: thesis verdicts (#9)
-
-Every scenario (viewer box under the map, or `web/scenarios.js`) states the **claim** it evidences and its **role**:
-
-| Claim | Meaning |
-|---|---|
-| T1 | never stranded (probability 1) |
-| T2 | every fall reached, then the dock (probability 1) |
-| L1 | probability 1 needs free waiting (blocked try costs battery: W empty, MaxSat only) |
-| L2 | eventual response, not a deadline |
-| L3 | recovery gap: a fall while recharging below W has no probability-1 guarantee |
-| L4 | forced (adversarial) door blocks are outside the model |
-
-Role: `supports` (ours meets the claim), `contrast` (a baseline fails, showing why the shield is needed), `limit`
-(documents where the guarantee does not apply). A run reports three separate things:
-
-1. **Reproduced**: every `expect` line held, so the experiment went as predicted.
-2. **Objectives**: never stranded (M1), fall reached (M2), back to dock (M3), shield held (M4), guarantee available
-   (MaxSat = 1), shown **regardless of what was expected**. The greedy contrast run reproduces but shows a red M1.
-3. **Meaning**: one sentence tying the outcome to the claim, e.g. *"Supports T1 by contrast: without the shield, the
-   robot fails: never stranded ..."*.
-
-`python run.py scenarios` runs the same bundle headless (the Python runner reads `web/scenarios.js`) and writes
-`out/scenarios.csv`. In the viewer, **Run all presets**, then **Copy table (Markdown / LaTeX)**; **Save map PNG**
-downloads the current map as a figure.
-
-## IEEE report kit
-
-`python run.py all` ends with `python run.py report --zip`, which writes `out/report/`:
-
-- `figures/figA..figD.{pdf,png}`: vector figures sized for IEEE columns (3.5 in / 7.16 in), no titles (use captions)
-- `tables/*.tex`: booktabs tables (parameters, prior, policies with mean ± CI / p95 / max, fat tail, W sweep,
-  held-out houses, scenario verdicts, Nav2 calibration once it exists)
-- `numbers.tex`: one `\newcommand` per number quoted in the prose (`\Wsize`, `\respAware`, `\strandGreedy`, ...), so
-  re-running the pipeline updates the paper; `results.json` has the same numbers for scripts
-- `main.tex`: IEEEtran skeleton (template in `report/ieee/main.tex`) that inputs all of the above
-- `overleaf.zip`: upload to Overleaf as a new project and compile
+<sub>Data: AWS RoboMaker Small House (MIT-0), ProcTHOR-10k (Apache-2.0), toe-contact table from Frontiers in Human
+Neuroscience 2014 (doi:10.3389/fnhum.2014.00243).</sub>
