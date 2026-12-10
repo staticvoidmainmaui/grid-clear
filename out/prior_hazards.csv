@@ -1,0 +1,9 @@
+kind,height_mm,p_per_stride,source
+cord,5.0,0.000241,HomeClear
+rug_edge,10.0,0.00168,HomeClear
+bath_mat,15.0,0.00302,HomeClear
+toy,30.0,0.00442,assumption
+clutter,20.0,0.00381,assumption
+chair_narrowing,12.5,0.00242,assumption
+wet_floor,15.0,0.00302,assumption
+(room floor),5.0,0.000241,assumption

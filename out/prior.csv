@@ -1,0 +1,10 @@
+room,hazards,per_stride,strides_per_day,pi
+bedroom,chair_narrowing clutter cord toy,0.011132,500,0.2518
+study,chair_narrowing toy,0.007081,300,0.0961
+hall_w,-,0.000241,200,0.0022
+living,clutter rug_edge,0.005731,700,0.1815
+gym,chair_narrowing chair_narrowing clutter clutter rug_edge toy,0.018801,250,0.2127
+tv,clutter cord,0.004292,350,0.068
+dining,chair_narrowing chair_narrowing chair_narrowing chair_narrowing,0.009921,400,0.1796
+kitchen,-,0.000241,600,0.0065
+entry,-,0.000241,150,0.0016

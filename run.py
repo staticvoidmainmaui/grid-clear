@@ -1,6 +1,7 @@
 """grid-clear command line.
 
   python run.py solve            print W, min battery per room, state counts (AWS house)
+  python run.py prior            HomeClear fall prior -> out/prior.csv + out/prior_hazards.csv
   python run.py figures          Fix 2: out/figA_heatmap.png + out/figB_sweep.png (+ out/sweep.csv)
   python run.py sim              4-policy evaluation -> out/metrics.csv
   python run.py heldout          ProcTHOR held-out sweep -> out/heldout.csv + out/figC_heldout.png
@@ -47,6 +48,17 @@ def cmd_solve(P):
         print(f"  {nd.name:8s} prior={p:.3f}  min battery in W = {mb}")
 
 
+def cmd_prior(P):
+    from gridclear import prior
+    from gridclear.houses import aws_small_house as aws
+    rows = prior.prior_table(aws.build(P.q))
+    write_csv(OUT / "prior.csv", rows)
+    write_csv(OUT / "prior_hazards.csv", prior.hazard_rows())
+    for r in rows:
+        print(f"  {r['room']:8s} pi={r['pi']:.3f}  per-stride={r['per_stride']:.5f}  hazards: {r['hazards']}")
+    print("wrote", OUT / "prior.csv", "and", OUT / "prior_hazards.csv")
+
+
 def cmd_figures(P):
     from gridclear.figures import fig_a, fig_b
     print("wrote", fig_a(P))
@@ -90,7 +102,7 @@ def cmd_fetch_procthor(P):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["solve", "figures", "sim", "heldout", "export", "fetch-procthor", "all"])
+    ap.add_argument("cmd", choices=["solve", "prior", "figures", "sim", "heldout", "export", "fetch-procthor", "all"])
     ap.add_argument("--B", type=int, default=10)
     ap.add_argument("--kappa", type=int, default=2)
     ap.add_argument("--q", type=float, default=0.2)
@@ -99,9 +111,9 @@ def main():
     ap.add_argument("--p-r", type=float, default=0.15)
     a = ap.parse_args()
     P = Params(B=a.B, kappa=a.kappa, q=a.q, blocked_cost=a.blocked_cost, p_u=a.p_u, p_r=a.p_r)
-    cmds = {"solve": [cmd_solve], "figures": [cmd_figures], "sim": [cmd_sim], "heldout": [cmd_heldout],
+    cmds = {"solve": [cmd_solve], "prior": [cmd_prior], "figures": [cmd_figures], "sim": [cmd_sim], "heldout": [cmd_heldout],
             "export": [cmd_export], "fetch-procthor": [cmd_fetch_procthor],
-            "all": [cmd_solve, cmd_figures, cmd_sim, cmd_heldout, cmd_export]}
+            "all": [cmd_solve, cmd_prior, cmd_figures, cmd_sim, cmd_heldout, cmd_export]}
     for f in cmds[a.cmd]:
         f(P)
 
