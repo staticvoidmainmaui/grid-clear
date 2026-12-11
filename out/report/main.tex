@@ -39,7 +39,7 @@ for an Assistive Home Robot via Attractor Synthesis and Shielding}
 \IEEEauthorblockN{Alejandro Diaz \quad Ziyin Liu}
 \IEEEauthorblockA{
 EEL4930 Formal Methods in Robotics and AI\\
-Final Project Report
+\textit{Final Technical Report}
 }
 }
 
@@ -67,8 +67,6 @@ A safe set exists in all 20 held-out ProcTHOR houses from battery
 capacity~7. The same policy and monitors also run unchanged on a
 simulated TurtleBot3 with ROS~2 Nav2, where all four demonstration
 scenarios produce the same monitor verdicts as the graph model.
-The probability-1 guarantees are conditional on the model assumptions
-and on falls being announced while the robot patrols inside $W$.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -89,8 +87,7 @@ Fall detection itself is outside our scope. Existing alert mechanisms,
 such as wearable pendants, smartwatch fall detection, help buttons, and
 voice calls to smart speakers, can raise an alarm. Our model assumes
 that an alert identifies the room where the fall occurred.
-The grid-clear assistive robot aims to reduce risks associated with
-living alone and support older adults who wish to remain at home.
+Our grid-clear assistive robot aims to minimize the risks associated with solo home living, allowing at-risk adults to remain in their cherished homes, greatly improving quality of life compared to the assisted-living facilities they might otherwise need.
 
 The difficulty is that ``usually reaches the resident'' is insufficient
 for the safety-critical objective. A robot optimized only for usefulness
@@ -234,6 +231,20 @@ under the stated response conditions. Among strategies preserving
 this guarantee, the soft tier maximizes expected discounted fetch
 reward.
 
+\textbf{Problem.}
+Given the house graph $G$, blocking probabilities $q_e$, battery
+capacity $B$, recharge rate $\kappa$, and fall prior $\pi$, synthesize
+a patrol strategy $\sigma_P$ and response strategies $\sigma_j$ such that:
+(i) from every initial state in a safe set $W$, M1--M3 hold with
+probability~1 for every announced fall room $j$ with $\pi(j)>0$;
+(ii) among all strategies satisfying (i), $\sigma_P$ maximizes the
+expected discounted fetch reward
+\[
+\max_{\sigma_P}\ \mathbb{E}^{\sigma_P}\Bigl[\sum_{t\ge 0}\gamma^t r(s_t,a_t)\Bigr]
+\quad\text{s.t.}\quad a_t\in A_W(s_t);
+\]
+(iii) if no state satisfies (i), i.e.\ $W=\emptyset$, maximize
+$\Pr(\text{reach room } j \text{ and then the dock})$ instead.
 \section{Formal Synthesis}
 
 \subsection{Almost-Sure Attractor per Fall Room}
@@ -332,11 +343,7 @@ avoided by a fetch and subtracts $\mu$ times the
 prior-weighted distance to possible fall rooms, with
 $\lambda=1$ and $\mu=0.05$.
 
-Here, ``risk-aware'' means that the objective incorporates the
-resident's fall risk. It does not refer to an exponential or
-other risk-sensitive transformation of reward distributions.
-Both objectives choose only shielded actions and therefore
-cannot weaken the hard-tier guarantee.
+Note that our objectives are not related to risk-neutral and risk-sensitive MDPs  (eg. with some exponential treatment of reward distributions), instead referring to whether or not the objective incorporates the fall risk of the user taking on a task by themselves. Both objectives only choose among shielded actions, so they cannot weaken the hard tier.
 
 \subsection{Maximal-Satisfaction Fallback}
 
@@ -462,8 +469,7 @@ scenarios headlessly.
 The robot is a TurtleBot3 Waffle Pi from the
 \texttt{turtlebot3\_gazebo} package, simulated in Gazebo~11
 in the AWS Small House world. It spawns at the living-room
-dock at map position $(-1.0,0.5)$ and is driven by ROS~2
-Humble Nav2.
+dock at map position $(-1.0,0.5)$ and is driven by Nav2 running on ROS~2 Humble.
 
 The synthesized policy and monitors run unchanged; only the
 move implementation changes. Nav2 receives one adjacent
@@ -567,9 +573,7 @@ gap, outside the conditions of the probability-1 guarantee.
 
 \begin{table*}[t]
 \centering
-\caption{Policy comparison over 200 runs of 300 steps.
-Response time is measured from fall announcement to reaching
-the fall room. Fetch counts are totals across runs.}
+\caption{Policy comparison over 200 runs of 300 steps}
 \label{tab:policies}
 \begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{lrrrrr}
@@ -589,6 +593,9 @@ Shielded, fall-risk-aware & 0 & 0 & $2.80\pm0.09$ & 5 / 10 & 6,101\\
 \smallskip
 \footnotesize
 The single shielded risk-blind stranding occurred in the recovery gap.
+
+Response time is measured from fall announcement to reaching
+the fall room. Fetch counts are totals across runs.
 \end{table*}
 
 \subsection{Response Tail: When the Prior Is Wrong}
@@ -607,26 +614,32 @@ maximum in some cases for a better average. Its p95 never
 worsens in these experiments. Across all 8000 runs, all
 37 strandings occur in the recovery gap.
 
-\begin{table*}[t]
+\begin{table}[!h]
 \centering
-\caption{Response-time distributions under prior misspecification.
-Each policy-distribution cell uses 1000 runs; mean-response
-95\% confidence intervals are approximately
-$\pm0.03$--$\pm0.04$ steps.}
+\caption{Response-time distributions under prior misspecification}
 \label{tab:tails}
+\begin{adjustbox}{max width=\columnwidth}
 \begin{tabular}{lcc}
 \toprule
-True fall distribution
-& Risk-blind mean / p95 / max
-& Risk-aware mean / p95 / max\\
+\begin{tabular}[c]{@{}l@{}}True fall\\distribution\end{tabular}
+& \begin{tabular}[c]{@{}c@{}}Risk-blind\\mean / p95 / max\end{tabular}
+& \begin{tabular}[c]{@{}c@{}}Risk-aware\\mean / p95 / max\end{tabular}\\
 \midrule
-Correct prior & 3.06 / 6 / 9 & 2.80 / 5 / 10\\
-Uniform & 2.87 / 5 / 10 & 2.80 / 5 / 9\\
-Inverted ranks & 2.72 / 5 / 9 & 2.77 / 5 / 9\\
-Shuffled & 2.94 / 6 / 9 & 2.70 / 5 / 10\\
+Correct prior  & 3.06 / 6 / 9  & 2.80 / 5 / 10\\
+Uniform        & 2.87 / 5 / 10 & 2.80 / 5 / 9\\
+Inverted ranks & 2.72 / 5 / 9  & 2.77 / 5 / 9\\
+Shuffled       & 2.94 / 6 / 9  & 2.70 / 5 / 10\\
 \bottomrule
 \end{tabular}
-\end{table*}
+\end{adjustbox}
+
+\smallskip
+\footnotesize
+Each policy-distribution cell uses 1000 runs; mean-response
+95\% confidence intervals are approximately
+$\pm0.03$--$\pm0.04$ steps.
+
+\end{table}
 
 \begin{figure*}[t]
 \centering
@@ -717,8 +730,7 @@ robot execution.
 \begin{table*}[t]
 \centering
 \caption{Demonstration scenarios in the graph model and on
-simulated TurtleBot3 with Nav2, using the same seed.
-Both modes produce the same M1--M4 monitor verdicts.}
+simulated TurtleBot3 with Nav2}
 \label{tab:nav2_compare}
 \begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{lllrrr}
@@ -737,55 +749,57 @@ Greedy without shield strands
 \bottomrule
 \end{tabular}
 \end{adjustbox}
+
+
+\smallskip
+\footnotesize
+
+Using the same seed, both modes produce the same M1--M4 monitor verdicts.
+
 \end{table*}
 
 \section{Discussion and Limitations}
 \label{sec:limits}
 
-The guarantee holds under stated assumptions. The experiments
+The guarantee holds under the stated assumptions; the experiments
 identify four boundaries.
 
 \subsection{L1: Free Waiting}
 
-Probability-1 safety requires blocked attempts to be free in
-the studied model. If blocking drains battery, repeated
-blocking can exhaust any finite capacity, $W=\emptyset$,
-and only the maximal-satisfaction fallback remains.
+Probability~1 requires blocked attempts to cost no battery. If
+blocking drains battery, $W=\emptyset$ and only the
+maximal-satisfaction fallback remains.
 
-\subsection{L2: Eventual Response, Not a Deadline}
+\subsection{L2: No Deadline}
 
-Almost-sure response is not a bounded-time guarantee.
-A door can remain blocked for arbitrarily many steps.
-The response is eventually successful with probability~1,
-but the model does not impose a deadline.
+Response succeeds eventually with probability~1, but a door can
+stay blocked for arbitrarily many steps, so there is no time bound.
 
 \subsection{L3: Recovery Gap}
 
-Immediately after a response, the robot may have insufficient
-battery for membership in $W$ while it recharges at the dock.
-A second fall during this interval has no probability-1
-guarantee. Every shielded-policy stranding observed in the
-reported experiments occurs in this gap.
+Right after a response, the robot may lack the battery to be in
+$W$ while recharging; a second fall then has no guarantee. Every
+shielded-policy stranding we observed occurred in this gap.
 
 \subsection{L4: Forced Blocks}
 
-The model assumes random door blocking. A door deliberately
-held shut is adversarial and outside that model.
-With free blocked attempts the robot may wait indefinitely;
-with costly attempts it can strand.
+A door held shut on purpose is adversarial, outside the
+random-blocking model; the robot may wait forever, or strand if
+blocked attempts cost battery.
 
-\subsection{Other Limitations}
+\subsection{Lessons Learned}
 
-The fall prior combines published contact probabilities
-with assumed hazard heights and stride counts.
-The ProcTHOR houses used here contain no rugs.
-The Nav2 demonstrations use simulation, open physical
-doors with model-sampled blocking, and a logical battery.
+The abstraction decided feasibility: a cell-level grid made
+synthesis impractical, while a room-level graph kept the patrol MDP
+at 396 states and every solve under a second. Small modeling choices
+can remove a guarantee entirely: charging one battery unit per
+blocked attempt empties $W$ at every capacity. Separating the hard
+and soft tiers let us tune usefulness and change the fall prior
+without re-proving safety. Finally, runtime monitors earned their
+place beyond the proof: they checked the implementation and turned
+the recovery gap into a measured, documented limit.
 
-Logical-step battery accounting does not model energy
-consumption during long real navigation delays.
-Consequently, the navigation proof of concept does not
-establish physical-time or physical-energy guarantees.
+
 
 \section{Conclusion and Future Work}
 
@@ -811,12 +825,19 @@ as a two-player game, adding deadline objectives, incorporating
 medication timing through an LTL product construction, and
 automatically placing graph nodes from a SLAM map.
 
-\section*{Author Contributions}
 
-Alejandro Diaz worked on the simulator, visualizer, Nav2,
-presentation, and report.
-Ziyin Liu worked on testing functionality, the presentation,
-and the report.
+
+\section*{Author Contributions}
+\
+Alejandro Diaz built the graph module and scene run, the
+browser viewer, the TurtleBot3/Nav2 execution layer, and ran the
+evaluation on fall-risk prior, fat-tail study, and ProcTHOR
+houses. He also
+co-presented the project, coordinated the work, and co-wrote the report.
+
+Ziyin Liu tested the system, checking simulator, scenarios and monitor verdicts against the expected behavior. He also
+wrote the project proposal , literature review, built the
+presentation slides, co-presented, and co-wrote and edited the report.
 
 \begin{thebibliography}{9}
 
